@@ -1,0 +1,48 @@
+.table-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.table-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.cert-table {
+  width: 100%;
+}
+
+.clickable {
+  cursor: pointer;
+}
+
+.mono {
+  font-family: 'Roboto Mono', ui-monospace, monospace;
+  font-weight: 600;
+  color: var(--navigation-text);
+}
+
+.name {
+  font-weight: 600;
+  color: var(--navigation-text);
+}
+
+.muted {
+  color: var(--navigation-text-2);
+}
+
+.empty {
+  padding: 48px;
+  text-align: center;
+  color: var(--navigation-text-3);
+
+  mat-icon {
+    font-size: 44px;
+    width: 44px;
+    height: 44px;
+    color: var(--navigation-ok);
+  }
+  p {
+    margin: 10px 0 0;
+  }
+}

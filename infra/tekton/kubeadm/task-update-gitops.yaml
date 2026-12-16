@@ -1,0 +1,86 @@
+# Mise à jour du dépôt GitOps (cahier DevOps, section 5) : après une build réussie, remplace le tag
+# des images backend et frontend dans overlays/dev/kustomization.yaml de navigation-gitops, puis
+# crée un commit et le pousse. ArgoCD (Application navigation-dev) déploie alors la nouvelle version.
+#
+# Droits minimaux : secret gitops-creds (clés username, password) contenant un jeton GitHub
+# fine-grained limité au SEUL dépôt navigation-gitops, permission « Contents : Read and write ».
+# Il est distinct de github-creds (lecture seule sur le dépôt applicatif). Création, sur le contrôle :
+#   read -s -p "Jeton navigation-gitops (écriture) : " GHT; echo
+#   kubectl -n tekton-pipelines create secret generic gitops-creds \
+#     --from-literal=username=khouloudby --from-literal=password="$GHT"
+#   unset GHT
+#
+# Pas de boucle de webhook : le commit est poussé dans navigation-gitops, qui n'a pas de webhook Tekton.
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: update-gitops
+  namespace: tekton-pipelines
+spec:
+  params:
+    - name: GIT_REPO
+      type: string
+      default: https://github.com/khouloudby/navigation-gitops.git
+    - name: GIT_BRANCH
+      type: string
+      default: main
+    - name: OVERLAY_PATH
+      type: string
+      default: overlays/dev
+    - name: IMAGE_TAG
+      type: string
+      description: Tag des images publiées par la run (SHA du commit applicatif).
+  workspaces:
+    - name: gitops
+      description: Espace de travail vide (emptyDir) pour le clone du dépôt GitOps.
+  steps:
+    - name: bump-and-push
+      image: alpine/git:2.47.2
+      env:
+        - name: GH_USER
+          valueFrom: { secretKeyRef: { name: gitops-creds, key: username } }
+        - name: GH_TOKEN
+          valueFrom: { secretKeyRef: { name: gitops-creds, key: password } }
+      script: |
+        set -eu
+        TAG="$(params.IMAGE_TAG)"
+        case "$TAG" in
+          ""|*[!0-9a-f]*) echo "IMAGE_TAG invalide : « $TAG » (attendu : SHA hexadécimal)" >&2; exit 1 ;;
+        esac
+        AUTH=$(printf '%s:%s' "$GH_USER" "$GH_TOKEN" | base64 | tr -d '\n')
+        gitauth() { git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH" "$@"; }
+        DIR="$(workspaces.gitops.path)/repo"
+        rm -rf "$DIR"
+        gitauth clone -q --depth 1 --branch "$(params.GIT_BRANCH)" "$(params.GIT_REPO)" "$DIR"
+        cd "$DIR"
+        git config user.name "tekton-build-bot"
+        git config user.email "tekton-build-bot@navigation.local"
+        F="$(params.OVERLAY_PATH)/kustomization.yaml"
+
+        # Remplace newTag uniquement dans les entrées navigation-backend et navigation-frontend.
+        awk -v tag="$TAG" '
+          /^[[:space:]]*- name:/ { cible = ($0 ~ /name: navigation-(backend|frontend)[[:space:]]*$/) }
+          cible && /^[[:space:]]*newTag:/ { sub(/newTag:.*/, "newTag: \"" tag "\""); n++ }
+          { print }
+          END { if (n != 2) { print "attendu 2 newTag remplacés, obtenu " n > "/dev/stderr"; exit 1 } }
+        ' "$F" > "$F.new"
+        mv "$F.new" "$F"
+        grep -n "newTag" "$F"
+
+        if git diff --quiet; then
+          echo "Tag déjà à $TAG : rien à committer."
+          exit 0
+        fi
+        git add "$F"
+        git commit -q -m "ci: bump navigation-backend/frontend to $TAG"
+        # Un autre commit a pu arriver entre-temps (modification manuelle) : rebase puis nouvel essai.
+        for essai in 1 2 3; do
+          if gitauth push -q origin "HEAD:$(params.GIT_BRANCH)"; then
+            echo "Poussé : $(git log -1 --oneline)"
+            exit 0
+          fi
+          echo "Push refusé (essai $essai) : rebase sur le distant..." >&2
+          gitauth pull -q --rebase origin "$(params.GIT_BRANCH)"
+        done
+        echo "Échec du push après 3 essais" >&2
+        exit 1

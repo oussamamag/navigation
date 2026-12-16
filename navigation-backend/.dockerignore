@@ -1,0 +1,13 @@
+# backend/Dockerfile (the default, pre-built-jar path) COPIES target/navigation-backend.jar from
+# the build context, so that one file must survive this ignore list — exclude everything else
+# under target/ (test reports, classes/, the Surefire/Failsafe output, etc.) with the
+# dir/* + !dir/file exception pattern, not a blanket "target/".
+# backend/Dockerfile.ci never reads target/ at all (it builds from src/ inside the container), so
+# this has no effect on it either way.
+target/*
+!target/navigation-backend.jar
+.git
+*.log
+.idea
+.vscode
+*.iml

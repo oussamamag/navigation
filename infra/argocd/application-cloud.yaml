@@ -1,0 +1,22 @@
+# Cloud overlay's GitOps entry point. Manual sync on purpose (not automated like the minikube
+# Application) -- overlays/cloud/kustomization.yaml ships REPLACE_ME placeholders that must be
+# filled in (see overlays/cloud/README.md) before this should ever actually apply anything.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: navigation-cloud
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/khouloudby/Navigation.git
+    targetRevision: master
+    path: deploy/overlays/cloud
+  destination:
+    server: https://kubernetes.default.svc # point at the real target cluster's API server instead
+    namespace: navigation
+  syncPolicy:
+    # Intentionally NOT automated -- review the diff and sync by hand (`argocd app sync
+    # navigation-cloud`) until the overlay's REPLACE_ME values are filled in for real.
+    syncOptions:
+      - CreateNamespace=true

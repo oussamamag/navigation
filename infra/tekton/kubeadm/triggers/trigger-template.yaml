@@ -1,0 +1,54 @@
+# Modèle de PipelineRun pour le cluster kubeadm. Il reprend pipelinerun.yaml (kubeadm) : mêmes
+# images Docker Hub, même volume de travail, même ServiceAccount. Seul git-revision vient du push
+# GitHub (trigger-binding.yaml). Le tag d'image est le SHA complet du commit poussé.
+# image-tag = ce même SHA : la tâche update-gitops l'écrit dans navigation-gitops (overlays/dev).
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerTemplate
+metadata:
+  name: navigation-github-push-template
+  namespace: tekton-pipelines
+spec:
+  params:
+    - name: git-url
+      description: URL de clonage issue du webhook (repository.clone_url).
+      default: https://github.com/khouloudby/Navigation.git
+    - name: git-revision
+      description: SHA du commit poussé (body.after).
+  resourcetemplates:
+    - apiVersion: tekton.dev/v1
+      kind: PipelineRun
+      metadata:
+        generateName: navigation-build-trigger-
+        namespace: tekton-pipelines
+      spec:
+        pipelineRef: { name: navigation-build-and-push }
+        # 2 h au lieu du délai Tekton par défaut (1 h) : le build backend (Kaniko sans cache, 463
+        # tests) prend ~45 min et le scan Trivy ~13 min sur les VM ; à 1 h, une run lancée par un
+        # push était coupée avant la fin (« PipelineRunTimeout »).
+        timeouts:
+          pipeline: 2h0m0s
+        taskRunTemplate:
+          serviceAccountName: tekton-build-bot
+        # Les scans Trivy téléchargent ~1,5 Go de bases : ils tournent sur le nœud control (disque 40 Go),
+        # pas sur le worker (21 Go), pour éviter la pression disque.
+        taskRunSpecs:
+          - pipelineTaskName: scan-backend
+            podTemplate: { nodeSelector: { kubernetes.io/hostname: khouloud-vmware-virtual-platform } }
+          - pipelineTaskName: scan-frontend
+            podTemplate: { nodeSelector: { kubernetes.io/hostname: khouloud-vmware-virtual-platform } }
+        params:
+          - name: git-url
+            value: $(tt.params.git-url)
+          - name: git-revision
+            value: $(tt.params.git-revision)
+          - name: backend-image
+            value: docker.io/khouloud01/navigation-backend:$(tt.params.git-revision)
+          - name: frontend-image
+            value: docker.io/khouloud01/navigation-frontend:$(tt.params.git-revision)
+          - name: image-tag
+            value: $(tt.params.git-revision)
+        workspaces:
+          - name: source
+            persistentVolumeClaim: { claimName: navigation-source }
+          - name: gitops
+            emptyDir: {}

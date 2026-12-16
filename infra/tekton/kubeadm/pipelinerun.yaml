@@ -1,0 +1,33 @@
+# Lancement manuel du pipeline (première validation, cahier DevOps étape 4).
+# Remplacer SHA (3 occurrences : 2 images + image-tag) par le SHA du commit, et master par ce SHA :
+#   sed -e "s/SHA/<sha>/g" -e "s/value: master/value: <sha>/" pipelinerun.yaml | kubectl create -f -
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  generateName: navigation-build-
+  namespace: tekton-pipelines
+spec:
+  pipelineRef: { name: navigation-build-and-push }
+  taskRunTemplate:
+    serviceAccountName: tekton-build-bot
+  taskRunSpecs:   # scans Trivy sur le nœud control (voir triggers/trigger-template.yaml)
+    - pipelineTaskName: scan-backend
+      podTemplate: { nodeSelector: { kubernetes.io/hostname: khouloud-vmware-virtual-platform } }
+    - pipelineTaskName: scan-frontend
+      podTemplate: { nodeSelector: { kubernetes.io/hostname: khouloud-vmware-virtual-platform } }
+  params:
+    - name: git-url
+      value: https://github.com/khouloudby/Navigation.git
+    - name: git-revision
+      value: master
+    - name: backend-image
+      value: docker.io/khouloud01/navigation-backend:SHA
+    - name: frontend-image
+      value: docker.io/khouloud01/navigation-frontend:SHA
+    - name: image-tag
+      value: SHA
+  workspaces:
+    - name: source
+      persistentVolumeClaim: { claimName: navigation-source }
+    - name: gitops
+      emptyDir: {}

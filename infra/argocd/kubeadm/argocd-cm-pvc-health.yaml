@@ -1,0 +1,38 @@
+# Règle de santé ArgoCD pour les PersistentVolumeClaim (cluster kubeadm).
+#
+# Problème : la StorageClass local-path est en mode WaitForFirstConsumer. Un PVC dont aucun pod n'est
+# démarré (ollama-data, Ollama étant à 0 réplica) reste Pending, et ArgoCD affiche toute l'application
+# en Progressing alors que rien n'est en panne.
+#
+# Règle : un PVC Pending est Healthy UNIQUEMENT s'il porte l'annotation navigation/pending-ok: "true"
+# (posée dans deploy/overlays/kubeadm). Tout autre PVC Pending reste Progressing, pour ne pas masquer
+# une vraie panne de stockage. Bound -> Healthy, Lost -> Degraded.
+#
+# Application (fusion dans le ConfigMap existant, sans toucher aux autres clés) :
+#   kubectl -n argocd patch configmap argocd-cm --type merge --patch-file infra/argocd/kubeadm/argocd-cm-pvc-health.yaml
+# Pris en compte sans redémarrage ; forcer ensuite une relecture de l'application :
+#   kubectl -n argocd annotate application navigation-kubeadm argocd.argoproj.io/refresh=normal --overwrite
+data:
+  resource.customizations.health.PersistentVolumeClaim: |
+    hs = {}
+    if obj.status ~= nil and obj.status.phase ~= nil then
+      if obj.status.phase == "Bound" then
+        hs.status = "Healthy"
+        hs.message = "Volume lié"
+        return hs
+      end
+      if obj.status.phase == "Lost" then
+        hs.status = "Degraded"
+        hs.message = "Volume perdu"
+        return hs
+      end
+      if obj.status.phase == "Pending" and obj.metadata.annotations ~= nil
+          and obj.metadata.annotations["navigation/pending-ok"] == "true" then
+        hs.status = "Healthy"
+        hs.message = "En attente d'un pod (WaitForFirstConsumer), attendu : composant désactivé"
+        return hs
+      end
+    end
+    hs.status = "Progressing"
+    hs.message = "En attente de liaison du volume"
+    return hs

@@ -1,0 +1,58 @@
+<h2 mat-dialog-title>{{ isCreate ? 'Nouvel agent' : 'Modifier l’agent' }}</h2>
+
+<mat-dialog-content>
+  <form [formGroup]="form" class="agent-form">
+    <div class="row">
+      <mat-form-field appearance="outline">
+        <mat-label>Matricule</mat-label>
+        <input matInput formControlName="matricule" />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Service</mat-label>
+        <mat-select formControlName="serviceCode">
+          <mat-option [value]="''">—</mat-option>
+          @for (s of data.services; track s.code) {
+            <mat-option [value]="s.code">{{ s.name }} ({{ s.code }})</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </div>
+
+    <div class="row">
+      <mat-form-field appearance="outline">
+        <mat-label>Prénom</mat-label>
+        <input matInput formControlName="firstName" />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Nom</mat-label>
+        <input matInput formControlName="lastName" />
+      </mat-form-field>
+    </div>
+
+    <div class="row">
+      <mat-form-field appearance="outline">
+        <mat-label>Fonction</mat-label>
+        <input matInput formControlName="jobFunction" />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Grade</mat-label>
+        <input matInput formControlName="grade" />
+      </mat-form-field>
+    </div>
+
+    <mat-form-field appearance="outline">
+      <mat-label>E-mail</mat-label>
+      <input matInput type="email" formControlName="email" />
+      @if (form.controls.email.hasError('email')) {
+        <mat-error>E-mail invalide</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-slide-toggle formControlName="active">Agent actif</mat-slide-toggle>
+  </form>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button mat-dialog-close>Annuler</button>
+  <button mat-flat-button color="primary" (click)="save()">Enregistrer</button>
+</mat-dialog-actions>

@@ -1,0 +1,136 @@
+<app-page-header
+  title="Supervision multi-site"
+  subtitle="Vue consolidée des sites, services, effectifs et échéances de certification (Phase 4)"
+>
+  @if (canManage) {
+    <button mat-stroked-button routerLink="/admin/sites">
+      <mat-icon>settings</mat-icon> Gérer les sites
+    </button>
+  }
+  <button mat-flat-button color="primary" (click)="load()">
+    <mat-icon>refresh</mat-icon> Actualiser
+  </button>
+</app-page-header>
+
+<div class="grid">
+  @for (t of tiles(); track t.label) {
+    <mat-card class="tile">
+      <div class="tile-icon" [style.background]="t.accent + '1a'" [style.color]="t.accent">
+        <mat-icon>{{ t.icon }}</mat-icon>
+      </div>
+      <div class="tile-body">
+        <div class="tile-value">{{ t.value }}</div>
+        <div class="tile-label">{{ t.label }}</div>
+        <div class="tile-hint">{{ t.hint }}</div>
+      </div>
+    </mat-card>
+  }
+</div>
+
+<mat-card class="table-card">
+  @switch (state().kind) {
+    @case ('loading') {
+      <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+      <div class="placeholder">Chargement de la supervision…</div>
+    }
+    @case ('error') {
+      <div class="placeholder err">
+        <mat-icon>error</mat-icon>
+        <p>Impossible de charger la supervision.</p>
+        <button mat-stroked-button (click)="load()">Réessayer</button>
+      </div>
+    }
+    @case ('empty') {
+      <div class="placeholder">
+        <mat-icon>hub</mat-icon>
+        <p>Aucun site configuré. Créez un site pour alimenter la supervision.</p>
+        @if (canManage) {
+          <button mat-flat-button color="primary" routerLink="/admin/sites">
+            <mat-icon>add</mat-icon> Créer un site
+          </button>
+        }
+      </div>
+    }
+    @case ('ok') {
+      <div class="table-scroll">
+        <table mat-table [dataSource]="asOk(state()).report.rows" class="sup-table">
+          <ng-container matColumnDef="site">
+            <th mat-header-cell *matHeaderCellDef>Site</th>
+            <td mat-cell *matCellDef="let r">
+              @if (r.code) {
+                <span class="mono">{{ r.code }}</span>
+                <span class="name">{{ r.name }}</span>
+              } @else {
+                <span class="name muted"><em>{{ r.name }}</em></span>
+              }
+            </td>
+            <td mat-footer-cell *matFooterCellDef class="totals-label">Total</td>
+          </ng-container>
+
+          <ng-container matColumnDef="status">
+            <th mat-header-cell *matHeaderCellDef>Statut</th>
+            <td mat-cell *matCellDef="let r">
+              @if (r.code) {
+                <span class="badge" [class.on]="r.active" [class.off]="!r.active">
+                  <span class="dot"></span>{{ r.active ? 'Actif' : 'Inactif' }}
+                </span>
+              } @else {
+                <span class="muted">—</span>
+              }
+            </td>
+            <td mat-footer-cell *matFooterCellDef></td>
+          </ng-container>
+
+          <ng-container matColumnDef="services">
+            <th mat-header-cell *matHeaderCellDef class="num">Services</th>
+            <td mat-cell *matCellDef="let r" class="num">{{ r.servicesCount }}</td>
+            <td mat-footer-cell *matFooterCellDef class="num">
+              {{ asOk(state()).report.totals.servicesCount }}
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="agents">
+            <th mat-header-cell *matHeaderCellDef class="num">Agents</th>
+            <td mat-cell *matCellDef="let r" class="num">{{ r.agentsCount }}</td>
+            <td mat-footer-cell *matFooterCellDef class="num">
+              {{ asOk(state()).report.totals.agentsCount }}
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="staffActive">
+            <th mat-header-cell *matHeaderCellDef class="num">Actifs</th>
+            <td mat-cell *matCellDef="let r" class="num">{{ r.staffActive }}</td>
+            <td mat-footer-cell *matFooterCellDef class="num">
+              {{ asOk(state()).report.totals.staffActive }}
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="expiring">
+            <th mat-header-cell *matHeaderCellDef class="num">
+              Certifs ≤ {{ asOk(state()).report.expiryWindowDays }} j
+            </th>
+            <td mat-cell *matCellDef="let r" class="num">
+              @if (r.certificationsExpiringSoon > 0) {
+                <span class="pill soon" matTooltip="Certifications à échéance">
+                  {{ r.certificationsExpiringSoon }}
+                </span>
+              } @else {
+                <span class="muted">0</span>
+              }
+            </td>
+            <td mat-footer-cell *matFooterCellDef class="num">
+              {{ asOk(state()).report.totals.certificationsExpiringSoon }}
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="columns"></tr>
+          <tr mat-row *matRowDef="let row; columns: columns" [class.unassigned]="!row.code"></tr>
+          <tr mat-footer-row *matFooterRowDef="columns" class="totals-row"></tr>
+        </table>
+      </div>
+      <div class="generated">
+        Généré le {{ asOk(state()).report.generatedAt | date: 'dd/MM/yyyy HH:mm' }}
+      </div>
+    }
+  }
+</mat-card>

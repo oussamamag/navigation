@@ -1,0 +1,127 @@
+<app-page-header
+  title="Prévisions"
+  subtitle="Prévisions de trafic et de risque de retard — aide à la décision (SPEC §3.10)">
+  <mat-form-field appearance="outline" class="num" subscriptSizing="dynamic">
+    <mat-label>Horizon (j)</mat-label>
+    <input matInput type="number" min="1" max="30" [(ngModel)]="horizonDays" />
+  </mat-form-field>
+  <mat-form-field appearance="outline" class="num" subscriptSizing="dynamic">
+    <mat-label>Historique (j)</mat-label>
+    <input matInput type="number" min="7" max="365" [(ngModel)]="lookbackDays" />
+  </mat-form-field>
+  <mat-form-field appearance="outline" class="code" subscriptSizing="dynamic">
+    <mat-label>Compagnie</mat-label>
+    <input matInput [(ngModel)]="airlineCode" placeholder="ex. AF" />
+  </mat-form-field>
+  <mat-form-field appearance="outline" class="code" subscriptSizing="dynamic">
+    <mat-label>Aéroport</mat-label>
+    <input matInput [(ngModel)]="airportCode" placeholder="ex. ORY" />
+  </mat-form-field>
+  <button mat-flat-button color="primary" (click)="generate()" [disabled]="loading()">
+    <mat-icon>insights</mat-icon> Générer
+  </button>
+</app-page-header>
+
+<!-- Governance banner (SPEC §6.2): advisory, non-binding, human validation required. Always shown. -->
+<div class="advisory" role="note">
+  <mat-icon>gpp_maybe</mat-icon>
+  <div>
+    <strong>Aide à la décision — validation humaine requise.</strong>
+    Prévisions indicatives et non contractuelles, produites par heuristique statistique sur données
+    historiques. Aucune décision opérationnelle ou critique ne doit reposer sur cette seule base.
+  </div>
+</div>
+
+@if (loading()) {
+  <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+}
+
+@if (failed()) {
+  <mat-card class="state error">
+    <mat-icon>error_outline</mat-icon> Le service de prévision est momentanément indisponible.
+  </mat-card>
+}
+
+@if (!traffic() && !delayRisk() && !loading() && !failed()) {
+  <mat-card class="state empty">
+    <mat-icon>query_stats</mat-icon>
+    Choisissez un horizon et une fenêtre d'historique, puis lancez une prévision.
+  </mat-card>
+}
+
+@if (traffic(); as t) {
+  <mat-card class="chart-card">
+    <div class="card-head">
+      <h2>Trafic prévu — mouvements/jour</h2>
+      <span class="badge">Confiance : {{ t.confidence }}</span>
+    </div>
+    <app-column-chart [items]="trafficColumns()" label="" />
+    <p class="method">
+      <mat-icon>science</mat-icon>
+      {{ t.method }} · fenêtre : {{ t.lookbackDays }} j · {{ t.basis }}
+    </p>
+  </mat-card>
+}
+
+@if (delayRisk(); as d) {
+  <mat-card class="chart-card">
+    <div class="card-head">
+      <h2>Risque de retard prévu</h2>
+      <span class="risk" [class]="riskClass(d.riskLevel)">Risque {{ d.riskLevel }}</span>
+    </div>
+    <div class="risk-kpis">
+      <div class="rk">
+        <div class="rk-val">{{ d.expectedDelayRatePct }}%</div>
+        <div class="rk-lbl">Taux de retard attendu</div>
+      </div>
+      <div class="rk">
+        <div class="rk-val">{{ d.expectedCancellationRatePct }}%</div>
+        <div class="rk-lbl">Taux d'annulation attendu</div>
+      </div>
+      <div class="rk">
+        <div class="rk-val">{{ d.combinedRiskPct }}%</div>
+        <div class="rk-lbl">Indicateur de risque combiné</div>
+      </div>
+    </div>
+    <h3>Risque par plage horaire (UTC)</h3>
+    <app-column-chart [items]="delayColumns()" label="h" />
+    <p class="method">
+      <mat-icon>science</mat-icon>
+      {{ d.method }} · confiance : {{ d.confidence }} · {{ d.basis }}
+    </p>
+  </mat-card>
+}
+
+<mat-card class="runs-card">
+  <h2>Historique des prévisions (traçabilité)</h2>
+  @if (runs().length === 0) {
+    <p class="muted">Aucune prévision enregistrée pour l'instant.</p>
+  } @else {
+    <table class="runs">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Type</th>
+          <th>Par</th>
+          <th>Horizon</th>
+          <th>Historique</th>
+          <th>Filtre</th>
+          <th>Méthode</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of runs(); track r.id) {
+          <tr>
+            <td>{{ r.requestedAt | date: 'dd/MM HH:mm' }}</td>
+            <td>{{ r.type === 'TRAFFIC' ? 'Trafic' : 'Risque retard' }}</td>
+            <td>{{ r.requestedBy }}</td>
+            <td>{{ r.horizonDays }} j</td>
+            <td>{{ r.lookbackDays }} j</td>
+            <td>{{ r.airlineCode || r.airportCode || '—' }}</td>
+            <td class="method-cell">{{ r.method }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</mat-card>

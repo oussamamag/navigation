@@ -1,0 +1,13 @@
+# Repo-root .dockerignore — applies when a Docker build's context is the repo root (none of the
+# current Dockerfiles do that today: navigation-backend/Dockerfile* and navigation-frontend/Dockerfile each use their
+# own subdirectory as context, with their own more specific .dockerignore alongside them). Kept
+# here anyway so a root-context build never drags in VCS history, both app's dependency caches,
+# or local secrets.
+.git
+node_modules
+target
+*.log
+.env
+.idea
+.vscode
+*.iml

@@ -1,0 +1,13 @@
+{
+  "_comment": "Questions de suivi : 'q' seule est ambiguë ; 'previous' est la question d'avant dans la même conversation. expected = document attendu.",
+  "questions": [
+    {"previous": "Quand lève-t-on les LVP ?", "q": "Et pendant combien de temps ?", "expected": "Procedure Tour - Basse visibilite"},
+    {"previous": "Qui décide du déclenchement des procédures LVP ?", "q": "Et où note-t-il l'heure ?", "expected": "Procedure Tour - Basse visibilite"},
+    {"previous": "Quand ont lieu les travaux sur la piste 09/27 ?", "q": "Et quelle piste est utilisée à la place ?", "expected": "SUP 045/26 - Travaux piste 09/27"},
+    {"previous": "Quelle est la TODA de la 14/32 pendant les travaux ?", "q": "Et l'ILS de la 09, il marche ?", "expected": "SUP 045/26 - Travaux piste 09/27"},
+    {"previous": "Quels sont les horaires de la vacation de nuit ?", "q": "Et combien de nuits d'affilée au maximum ?", "expected": "Note de service 12/26 - Roulements"},
+    {"previous": "Quel repos minimum entre deux vacations ?", "q": "Et si je suis absent, je préviens qui ?", "expected": "Note de service 12/26 - Roulements"},
+    {"previous": "Quelle est la vitesse maximale côté piste ?", "q": "Et quels équipements faut-il sur le véhicule ?", "expected": "Circulaire - Surete aeroportuaire"},
+    {"previous": "À qui signaler un objet suspect ?", "q": "Et la formation, elle se refait quand ?", "expected": "Circulaire - Surete aeroportuaire"}
+  ]
+}

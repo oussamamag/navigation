@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+  <!-- "Suivi des visites médicales" (SPEC §8.5) — a dedicated, append-only table distinct from
+       certifications: examiner, result and restrictions have no equivalent there. -->
+  <changeSet id="0021-medical-visits" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE medical_visits (
+        id            uuid PRIMARY KEY,
+        version       bigint,
+        created_at    timestamptz,
+        updated_at    timestamptz,
+        created_by    varchar(255),
+        updated_by    varchar(255),
+        agent_id      uuid NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
+        visit_date    date NOT NULL,
+        examiner      varchar(160),
+        result        varchar(32) NOT NULL,
+        restrictions  varchar(500),
+        next_due_date date
+      );
+      CREATE INDEX idx_medical_visits_agent ON medical_visits(agent_id);
+      CREATE INDEX idx_medical_visits_next_due ON medical_visits(next_due_date);
+    ]]></sql>
+    <rollback><sql>DROP TABLE medical_visits;</sql></rollback>
+  </changeSet>
+
+</databaseChangeLog>

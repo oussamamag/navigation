@@ -1,0 +1,47 @@
+<app-page-header title="Centre d'alertes" subtitle="Échéances, retards, annulations et incidents (SPEC §19.1)">
+  <mat-button-toggle-group [(ngModel)]="status" (change)="load()" hideSingleSelectionIndicator>
+    <mat-button-toggle value="OPEN">Ouvertes</mat-button-toggle>
+    <mat-button-toggle value="ACKNOWLEDGED">Traitées</mat-button-toggle>
+    <mat-button-toggle [value]="''">Toutes</mat-button-toggle>
+  </mat-button-toggle-group>
+  @if (canManage) {
+    <button mat-stroked-button (click)="refresh()"><mat-icon>refresh</mat-icon> Actualiser</button>
+  }
+</app-page-header>
+
+@if (loading()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+
+@if (!loading() && alerts().length === 0) {
+  <div class="empty">
+    <mat-icon>task_alt</mat-icon>
+    <p>Aucune alerte {{ status === 'OPEN' ? 'ouverte' : '' }}.</p>
+  </div>
+}
+
+<div class="list">
+  @for (a of alerts(); track a.id) {
+    <mat-card class="alert" [class]="sevClass(a)">
+      <div class="sev-bar"></div>
+      <mat-icon class="type-icon">{{ icon(a.type) }}</mat-icon>
+      <div class="body">
+        <div class="top">
+          <span class="title">{{ a.title }}</span>
+          @if (a.sourceRef) { <span class="ref">{{ a.sourceRef }}</span> }
+          <span class="sev-tag">{{ a.severity }}</span>
+        </div>
+        <div class="message">{{ a.message }}</div>
+        <div class="meta">
+          {{ a.createdAt | date: 'dd/MM HH:mm':'UTC' }}
+          @if (a.status === 'ACKNOWLEDGED') {
+            · <span class="ack">Traitée par {{ a.acknowledgedBy }}</span>
+          }
+        </div>
+      </div>
+      @if (a.status === 'OPEN' && canManage) {
+        <button mat-stroked-button (click)="acknowledge(a)">
+          <mat-icon>check</mat-icon> Traiter
+        </button>
+      }
+    </mat-card>
+  }
+</div>

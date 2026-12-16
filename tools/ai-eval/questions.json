@@ -1,0 +1,43 @@
+{
+  "_comment": "Jeu d'évaluation de la recherche RAG. expected = titre du document qui contient la réponse ; null = question hors corpus, l'assistant doit refuser. Les questions 'hors corpus aviation' sont volontairement proches du domaine (les plus difficiles à refuser).",
+  "questions": [
+    {"q": "Quand ont lieu les travaux sur la piste 09/27 ?", "expected": "SUP 045/26 - Travaux piste 09/27"},
+    {"q": "Quelle piste est utilisée pendant la fermeture nocturne de la 09/27 ?", "expected": "SUP 045/26 - Travaux piste 09/27"},
+    {"q": "Quelle est la TODA disponible sur la piste 14/32 pendant les travaux ?", "expected": "SUP 045/26 - Travaux piste 09/27"},
+    {"q": "L'ILS de la piste 09 fonctionne-t-il la nuit pendant le chantier ?", "expected": "SUP 045/26 - Travaux piste 09/27"},
+    {"q": "À quelle heure le bureau de piste confirme-t-il la fermeture pour le chantier ?", "expected": "SUP 045/26 - Travaux piste 09/27"},
+    {"q": "Que fait-on si les travaux de réfection sont prolongés ?", "expected": "SUP 045/26 - Travaux piste 09/27"},
+
+    {"q": "À partir de quelle RVR déclare-t-on la phase active des procédures basse visibilité ?", "expected": "Procedure Tour - Basse visibilite"},
+    {"q": "Quand lève-t-on les LVP ?", "expected": "Procedure Tour - Basse visibilite"},
+    {"q": "Quel espacement entre deux arrivées par faible visibilité ?", "expected": "Procedure Tour - Basse visibilite"},
+    {"q": "Qui décide du déclenchement des procédures LVP ?", "expected": "Procedure Tour - Basse visibilite"},
+    {"q": "Que doit vérifier le contrôleur sol avant une approche par brouillard ?", "expected": "Procedure Tour - Basse visibilite"},
+    {"q": "Quelles voies de circulation ferment quand la visibilité est mauvaise ?", "expected": "Procedure Tour - Basse visibilite"},
+
+    {"q": "Quels sont les horaires de la vacation de nuit ?", "expected": "Note de service 12/26 - Roulements"},
+    {"q": "Combien de temps avant la fin de la vacation se fait la relève ?", "expected": "Note de service 12/26 - Roulements"},
+    {"q": "Quel repos minimum entre deux vacations ?", "expected": "Note de service 12/26 - Roulements"},
+    {"q": "Combien de nuits consécutives au maximum ?", "expected": "Note de service 12/26 - Roulements"},
+    {"q": "Comment signaler une absence avant la prise de service ?", "expected": "Note de service 12/26 - Roulements"},
+    {"q": "Que transmet l'agent sortant lors de la relève ?", "expected": "Note de service 12/26 - Roulements"},
+
+    {"q": "Quelle est la vitesse maximale sur les voies de service côté piste ?", "expected": "Circulaire - Surete aeroportuaire"},
+    {"q": "Quels équipements doit avoir un véhicule côté piste ?", "expected": "Circulaire - Surete aeroportuaire"},
+    {"q": "Comment sont accompagnés les visiteurs en zone réservée ?", "expected": "Circulaire - Surete aeroportuaire"},
+    {"q": "À qui signaler un objet suspect ?", "expected": "Circulaire - Surete aeroportuaire"},
+    {"q": "Tous les combien faut-il refaire la formation sûreté ?", "expected": "Circulaire - Surete aeroportuaire"},
+    {"q": "Faut-il porter un badge pour accéder à l'aire de manœuvre ?", "expected": "Circulaire - Surete aeroportuaire"},
+
+    {"q": "Quelle est la recette de la pâte à crêpes ?", "expected": null},
+    {"q": "Qui a gagné la Coupe du monde de football 2018 ?", "expected": null},
+    {"q": "Comment installer Python sur Windows ?", "expected": null},
+    {"q": "Quel temps fera-t-il demain à Tunis ?", "expected": null},
+    {"q": "Quelle est la capitale de l'Australie ?", "expected": null},
+    {"q": "Comment calculer la dérivée d'une fonction ?", "expected": null},
+    {"q": "Quelle est la procédure de dégivrage des avions ?", "expected": null},
+    {"q": "Combien de passagers peut transporter un A380 ?", "expected": null},
+    {"q": "Quelle est la fréquence radio de l'approche de Tunis-Carthage ?", "expected": null},
+    {"q": "Comment réserver un billet d'avion ?", "expected": null}
+  ]
+}

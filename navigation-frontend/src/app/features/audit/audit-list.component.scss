@@ -1,0 +1,152 @@
+.table-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--navigation-border);
+
+  .actor { width: 260px; }
+  .actor mat-icon { color: var(--navigation-text-3); margin-right: 6px; }
+  .action { width: 180px; }
+}
+
+.table-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.audit-table {
+  width: 100%;
+}
+
+.mono {
+  font-family: 'Roboto Mono', ui-monospace, monospace;
+  font-size: 12.5px;
+}
+
+.muted {
+  color: var(--navigation-text-2);
+}
+
+.actor-name {
+  font-weight: 600;
+  color: var(--navigation-text);
+}
+
+.action-chip {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: var(--navigation-text-2);
+  background: rgba(148, 160, 184, 0.16);
+  border-radius: 999px;
+  padding: 2px 9px;
+}
+
+.method {
+  font-family: 'Roboto Mono', ui-monospace, monospace;
+  font-weight: 700;
+  font-size: 11px;
+  color: var(--navigation-primary);
+  margin-right: 6px;
+}
+
+.path {
+  font-family: 'Roboto Mono', ui-monospace, monospace;
+  font-size: 12px;
+}
+
+.status {
+  font-weight: 700;
+  font-size: 12px;
+  border-radius: 6px;
+  padding: 2px 7px;
+
+  &.ok { color: var(--navigation-ok); background: var(--navigation-ok-soft); }
+  &.warn { color: #b26a00; background: rgba(224, 138, 30, 0.14); }
+  &.err { color: var(--navigation-danger); background: var(--navigation-danger-soft); }
+}
+
+/* ============================================================
+   Before/after diff expansion (SPEC §9.4).
+   ============================================================ */
+.entry-row {
+  &.has-diff { cursor: pointer; }
+  &.expanded { background: rgba(148, 160, 184, 0.08); }
+}
+
+.expand-toggle {
+  mat-icon { transition: transform 0.15s ease; color: var(--navigation-text-3); }
+  &.open mat-icon { transform: rotate(180deg); }
+}
+
+.diff-row {
+  height: 0;
+
+  td.diff-cell {
+    border-bottom: none;
+    padding: 0;
+  }
+}
+
+.diff-panel {
+  padding: 10px 16px 16px 48px;
+  background: rgba(148, 160, 184, 0.06);
+  border-bottom: 1px solid var(--navigation-border);
+}
+
+.diff-table {
+  width: 100%;
+  max-width: 720px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+
+  th {
+    text-align: left;
+    font-weight: 700;
+    color: var(--navigation-text-3);
+    padding: 4px 10px 4px 0;
+    border-bottom: 1px solid var(--navigation-border);
+  }
+
+  td {
+    padding: 4px 10px 4px 0;
+    vertical-align: top;
+  }
+
+  .diff-field {
+    font-weight: 600;
+    color: var(--navigation-text);
+    white-space: nowrap;
+  }
+
+  .diff-old {
+    color: var(--navigation-danger);
+    text-decoration: line-through;
+    font-family: 'Roboto Mono', ui-monospace, monospace;
+  }
+
+  .diff-new {
+    color: var(--navigation-ok);
+    font-family: 'Roboto Mono', ui-monospace, monospace;
+  }
+}
+
+/* ============================================================
+   Responsive — filters stack full-width on phones.
+   ============================================================ */
+@media (max-width: 600px) {
+  .toolbar {
+    gap: 10px;
+
+    .actor,
+    .action {
+      width: 100%;
+    }
+  }
+}

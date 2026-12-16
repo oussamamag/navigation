@@ -1,0 +1,104 @@
+.doc-form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 440px;
+  padding-top: 8px;
+}
+
+.file-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 4px 0;
+
+  .file-name {
+    font-size: 13px;
+    color: var(--navigation-text-2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.file-error {
+  color: var(--navigation-danger);
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+
+.category-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+
+  .category-field { flex: 1; }
+  .suggest-btn { flex-shrink: 0; margin-top: 4px; white-space: nowrap; }
+}
+
+.suggestion-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: var(--navigation-primary-soft);
+  border: 1px solid var(--navigation-primary);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin: 2px 0 8px;
+
+  > mat-icon { color: var(--navigation-primary); flex-shrink: 0; margin-top: 2px; }
+
+  .suggestion-body { flex: 1; min-width: 0; }
+  .suggestion-main { margin: 0 0 2px; font-size: 13px; color: var(--navigation-text); }
+  .suggestion-rationale { margin: 0; font-size: 12px; color: var(--navigation-text-2); }
+  .suggestion-actions { display: flex; align-items: center; flex-shrink: 0; }
+
+  &.unrecognized {
+    background: rgba(224, 138, 30, 0.08);
+    border-color: #e08a1e;
+    > mat-icon { color: #b26a00; }
+  }
+}
+
+.ais-section {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--navigation-text-2);
+  margin: 8px 0 2px;
+}
+
+.date-row {
+  display: flex;
+  gap: 12px;
+
+  mat-form-field {
+    flex: 1;
+  }
+}
+
+@media (max-width: 600px) {
+  .date-row {
+    flex-direction: column;
+    gap: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .doc-form {
+    min-width: 0;
+  }
+  .file-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .file-row button {
+    width: 100%;
+  }
+  .file-row .file-name {
+    max-width: 100%;
+    white-space: normal;
+  }
+}

@@ -1,0 +1,30 @@
+.site-form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 420px;
+  padding-top: 8px;
+}
+
+.row {
+  display: flex;
+  gap: 12px;
+
+  mat-form-field {
+    flex: 1;
+  }
+}
+
+mat-slide-toggle {
+  margin: 4px 0 8px;
+}
+
+@media (max-width: 600px) {
+  .site-form {
+    min-width: 0;
+  }
+  .row {
+    flex-direction: column;
+    gap: 4px;
+  }
+}

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+  <!-- Bureau de piste: apron log + permissions (Phase 2). -->
+
+  <changeSet id="0011-apron-log" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE apron_log (
+        id uuid PRIMARY KEY, version bigint, created_at timestamptz, updated_at timestamptz,
+        created_by varchar(255), updated_by varchar(255),
+        category varchar(16) NOT NULL,
+        severity varchar(16) NOT NULL,
+        message varchar(2000) NOT NULL,
+        flight_number varchar(16)
+      );
+      CREATE INDEX idx_apron_log_created ON apron_log(created_at DESC);
+    ]]></sql>
+    <rollback><sql>DROP TABLE apron_log;</sql></rollback>
+  </changeSet>
+
+  <changeSet id="0011-apron-permissions" author="navigation">
+    <sql><![CDATA[
+      INSERT INTO permissions (id, version, created_at, created_by, code, description) VALUES
+        (gen_random_uuid(),0,now(),'system','APRON:READ','Read apron log'),
+        (gen_random_uuid(),0,now(),'system','APRON:CREATE','Record apron log entries'),
+        (gen_random_uuid(),0,now(),'system','APRON:UPDATE','Update apron log'),
+        (gen_random_uuid(),0,now(),'system','APRON:DELETE','Delete apron log entries');
+
+      -- Apron agents manage the log.
+      INSERT INTO role_permissions (role_id, permission_id)
+        SELECT r.id, p.id FROM roles r, permissions p
+        WHERE r.code='PISTE' AND p.code IN ('APRON:READ','APRON:CREATE','APRON:UPDATE','APRON:DELETE');
+      -- Controllers, supervisors and quality can read it.
+      INSERT INTO role_permissions (role_id, permission_id)
+        SELECT r.id, p.id FROM roles r, permissions p
+        WHERE r.code IN ('ATC','SUPERVISEUR','QUALITE','CONSULTATION') AND p.code='APRON:READ';
+    ]]></sql>
+    <rollback>
+      <sql>DELETE FROM role_permissions WHERE permission_id IN (SELECT id FROM permissions WHERE code LIKE 'APRON:%');</sql>
+      <sql>DELETE FROM permissions WHERE code LIKE 'APRON:%';</sql>
+    </rollback>
+  </changeSet>
+
+</databaseChangeLog>

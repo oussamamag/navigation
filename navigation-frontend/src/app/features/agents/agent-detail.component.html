@@ -1,0 +1,224 @@
+@if (loading()) {
+  <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+}
+
+@if (agent(); as a) {
+  <a routerLink="/agents" class="back"><mat-icon>arrow_back</mat-icon> Agents</a>
+
+  <mat-card class="profile">
+    <div class="identity">
+      <span class="avatar">{{ (a.firstName[0] + a.lastName[0]).toUpperCase() }}</span>
+      <div>
+        <h1>{{ a.firstName }} {{ a.lastName }}</h1>
+        <div class="sub">
+          <span class="mono">{{ a.matricule }}</span>
+          @if (a.jobFunction) { <span>· {{ a.jobFunction }}</span> }
+          @if (a.grade) { <span>· {{ a.grade }}</span> }
+          @if (a.serviceName) { <span>· {{ a.serviceName }}</span> }
+          <span class="badge" [class.on]="a.active" [class.off]="!a.active">
+            {{ a.active ? 'Actif' : 'Inactif' }}
+          </span>
+        </div>
+        @if (a.email) { <div class="mail"><mat-icon>mail</mat-icon>{{ a.email }}</div> }
+      </div>
+    </div>
+    @if (canUpdate || canDelete) {
+      <div class="profile-actions">
+        @if (canUpdate) {
+          <button mat-stroked-button (click)="editAgent()"><mat-icon>edit</mat-icon> Modifier</button>
+        }
+        @if (canDelete) {
+          <button mat-icon-button color="warn" (click)="deleteAgent()" matTooltip="Supprimer">
+            <mat-icon>delete</mat-icon>
+          </button>
+        }
+      </div>
+    }
+  </mat-card>
+
+  <mat-card class="certs">
+    <div class="certs-head">
+      <h2>Certifications & habilitations</h2>
+      @if (canUpdate) {
+        <button mat-flat-button color="primary" (click)="addCert()">
+          <mat-icon>add</mat-icon> Ajouter
+        </button>
+      }
+    </div>
+
+    @if (a.certifications.length === 0) {
+      <div class="empty"><mat-icon>verified</mat-icon><p>Aucune certification enregistrée.</p></div>
+    } @else {
+      <div class="table-scroll">
+        <table mat-table [dataSource]="a.certifications" class="cert-table">
+          <ng-container matColumnDef="type">
+            <th mat-header-cell *matHeaderCellDef>Type</th>
+            <td mat-cell *matCellDef="let c"><span class="type">{{ c.typeName }}</span></td>
+          </ng-container>
+          <ng-container matColumnDef="reference">
+            <th mat-header-cell *matHeaderCellDef>Référence</th>
+            <td mat-cell *matCellDef="let c" class="muted">{{ c.reference || '—' }}</td>
+          </ng-container>
+          <ng-container matColumnDef="issueDate">
+            <th mat-header-cell *matHeaderCellDef>Délivrance</th>
+            <td mat-cell *matCellDef="let c" class="muted">{{ c.issueDate || '—' }}</td>
+          </ng-container>
+          <ng-container matColumnDef="expiryDate">
+            <th mat-header-cell *matHeaderCellDef>Expiration</th>
+            <td mat-cell *matCellDef="let c">{{ c.expiryDate || '—' }}</td>
+          </ng-container>
+          <ng-container matColumnDef="status">
+            <th mat-header-cell *matHeaderCellDef>Statut</th>
+            <td mat-cell *matCellDef="let c"><app-expiry-badge [status]="c.status" /></td>
+          </ng-container>
+          <ng-container matColumnDef="attachment">
+            <th mat-header-cell *matHeaderCellDef>Justificatif</th>
+            <td mat-cell *matCellDef="let c">
+              @if (c.hasAttachment) {
+                <button mat-icon-button (click)="downloadAttachment(c)" matTooltip="Télécharger le justificatif">
+                  <mat-icon>download</mat-icon>
+                </button>
+              } @else if (canUpdate) {
+                <button mat-icon-button (click)="uploadAttachment(c)" matTooltip="Joindre un justificatif">
+                  <mat-icon>attach_file</mat-icon>
+                </button>
+              } @else {
+                <span class="muted">—</span>
+              }
+              <button mat-icon-button (click)="showRenewalHistory(c)" matTooltip="Historique des renouvellements">
+                <mat-icon>history</mat-icon>
+              </button>
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="actions">
+            <th mat-header-cell *matHeaderCellDef class="actions-col"></th>
+            <td mat-cell *matCellDef="let c" class="actions-col">
+              @if (canUpdate) {
+                <button mat-icon-button [matMenuTriggerFor]="menu"><mat-icon>more_vert</mat-icon></button>
+                <mat-menu #menu="matMenu">
+                  <button mat-menu-item (click)="editCert(c)"><mat-icon>edit</mat-icon><span>Modifier</span></button>
+                  <button mat-menu-item (click)="deleteCert(c)" class="danger"><mat-icon>delete</mat-icon><span>Supprimer</span></button>
+                </mat-menu>
+              }
+            </td>
+          </ng-container>
+          <tr mat-header-row *matHeaderRowDef="certColumns"></tr>
+          <tr mat-row *matRowDef="let row; columns: certColumns"></tr>
+        </table>
+      </div>
+    }
+  </mat-card>
+
+  <!-- Données de santé : réservées à la gestion des agents (AGENTS:UPDATE), comme côté serveur. -->
+  @if (canUpdate) {
+  <mat-card class="certs">
+    <div class="certs-head">
+      <h2>Visites médicales</h2>
+      <button mat-flat-button color="primary" (click)="addMedicalVisit()">
+        <mat-icon>add</mat-icon> Ajouter
+      </button>
+    </div>
+
+    @if (medicalVisitsLoading()) {
+      <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+    } @else if (medicalVisits().length === 0) {
+      <div class="empty"><mat-icon>medical_services</mat-icon><p>Aucune visite médicale enregistrée.</p></div>
+    } @else {
+      <div class="table-scroll">
+        <table mat-table [dataSource]="medicalVisits()" class="cert-table">
+          <ng-container matColumnDef="visitDate">
+            <th mat-header-cell *matHeaderCellDef>Date</th>
+            <td mat-cell *matCellDef="let v">{{ v.visitDate }}</td>
+          </ng-container>
+          <ng-container matColumnDef="examiner">
+            <th mat-header-cell *matHeaderCellDef>Examinateur</th>
+            <td mat-cell *matCellDef="let v" class="muted">{{ v.examiner || '—' }}</td>
+          </ng-container>
+          <ng-container matColumnDef="result">
+            <th mat-header-cell *matHeaderCellDef>Résultat</th>
+            <td mat-cell *matCellDef="let v">{{ v.result }}</td>
+          </ng-container>
+          <ng-container matColumnDef="restrictions">
+            <th mat-header-cell *matHeaderCellDef>Restrictions</th>
+            <td mat-cell *matCellDef="let v" class="muted">{{ v.restrictions || '—' }}</td>
+          </ng-container>
+          <ng-container matColumnDef="nextDueDate">
+            <th mat-header-cell *matHeaderCellDef>Prochaine échéance</th>
+            <td mat-cell *matCellDef="let v">{{ v.nextDueDate || '—' }}</td>
+          </ng-container>
+          <ng-container matColumnDef="visitActions">
+            <th mat-header-cell *matHeaderCellDef class="actions-col"></th>
+            <td mat-cell *matCellDef="let v" class="actions-col">
+              @if (canUpdate) {
+                <button mat-icon-button color="warn" (click)="deleteMedicalVisit(v)" matTooltip="Supprimer">
+                  <mat-icon>delete</mat-icon>
+                </button>
+              }
+            </td>
+          </ng-container>
+          <tr mat-header-row *matHeaderRowDef="['visitDate','examiner','result','restrictions','nextDueDate','visitActions']"></tr>
+          <tr mat-row *matRowDef="let row; columns: ['visitDate','examiner','result','restrictions','nextDueDate','visitActions']"></tr>
+        </table>
+      </div>
+    }
+  </mat-card>
+  }
+
+  <mat-card class="certs">
+    <div class="certs-head">
+      <h2>Formations</h2>
+      @if (canUpdate) {
+        <button mat-flat-button color="primary" (click)="addTraining()">
+          <mat-icon>add</mat-icon> Ajouter
+        </button>
+      }
+    </div>
+
+    @if (trainingsLoading()) {
+      <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+    } @else if (trainings().length === 0) {
+      <div class="empty"><mat-icon>school</mat-icon><p>Aucune formation enregistrée.</p></div>
+    } @else {
+      <div class="table-scroll">
+        <table mat-table [dataSource]="trainings()" class="cert-table">
+          <ng-container matColumnDef="title">
+            <th mat-header-cell *matHeaderCellDef>Titre</th>
+            <td mat-cell *matCellDef="let t">{{ t.title }}</td>
+          </ng-container>
+          <ng-container matColumnDef="provider">
+            <th mat-header-cell *matHeaderCellDef>Organisme</th>
+            <td mat-cell *matCellDef="let t" class="muted">{{ t.provider || '—' }}</td>
+          </ng-container>
+          <ng-container matColumnDef="completionDate">
+            <th mat-header-cell *matHeaderCellDef>Date</th>
+            <td mat-cell *matCellDef="let t">{{ t.completionDate }}</td>
+          </ng-container>
+          <ng-container matColumnDef="durationHours">
+            <th mat-header-cell *matHeaderCellDef>Durée</th>
+            <td mat-cell *matCellDef="let t" class="muted">{{ t.durationHours ? t.durationHours + ' h' : '—' }}</td>
+          </ng-container>
+          <ng-container matColumnDef="outcome">
+            <th mat-header-cell *matHeaderCellDef>Résultat</th>
+            <td mat-cell *matCellDef="let t">{{ t.outcome }}</td>
+          </ng-container>
+          <ng-container matColumnDef="certificateReference">
+            <th mat-header-cell *matHeaderCellDef>Référence</th>
+            <td mat-cell *matCellDef="let t" class="muted">{{ t.certificateReference || '—' }}</td>
+          </ng-container>
+          <ng-container matColumnDef="trainingActions">
+            <th mat-header-cell *matHeaderCellDef class="actions-col"></th>
+            <td mat-cell *matCellDef="let t" class="actions-col">
+              @if (canUpdate) {
+                <button mat-icon-button color="warn" (click)="deleteTraining(t)" matTooltip="Supprimer">
+                  <mat-icon>delete</mat-icon>
+                </button>
+              }
+            </td>
+          </ng-container>
+          <tr mat-header-row *matHeaderRowDef="['title','provider','completionDate','durationHours','outcome','certificateReference','trainingActions']"></tr>
+          <tr mat-row *matRowDef="let row; columns: ['title','provider','completionDate','durationHours','outcome','certificateReference','trainingActions']"></tr>
+        </table>
+      </div>
+    }
+  </mat-card>
+}

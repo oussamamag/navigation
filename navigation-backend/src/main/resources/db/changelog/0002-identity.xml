@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+  <!-- Identity schema: users, roles, permissions and their join tables (Phase 1A/1B). -->
+
+  <changeSet id="0002-permissions" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE permissions (
+        id          uuid PRIMARY KEY,
+        version     bigint,
+        created_at  timestamptz,
+        updated_at  timestamptz,
+        created_by  varchar(255),
+        updated_by  varchar(255),
+        code        varchar(64)  NOT NULL UNIQUE,
+        description varchar(255)
+      );
+    ]]></sql>
+    <rollback><sql>DROP TABLE permissions;</sql></rollback>
+  </changeSet>
+
+  <changeSet id="0002-roles" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE roles (
+        id          uuid PRIMARY KEY,
+        version     bigint,
+        created_at  timestamptz,
+        updated_at  timestamptz,
+        created_by  varchar(255),
+        updated_by  varchar(255),
+        code        varchar(32)  NOT NULL UNIQUE,
+        name        varchar(100) NOT NULL
+      );
+    ]]></sql>
+    <rollback><sql>DROP TABLE roles;</sql></rollback>
+  </changeSet>
+
+  <changeSet id="0002-users" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE users (
+        id            uuid PRIMARY KEY,
+        version       bigint,
+        created_at    timestamptz,
+        updated_at    timestamptz,
+        created_by    varchar(255),
+        updated_by    varchar(255),
+        username      varchar(64)  NOT NULL UNIQUE,
+        email         varchar(160) NOT NULL UNIQUE,
+        password_hash varchar(255) NOT NULL,
+        enabled       boolean      NOT NULL
+      );
+    ]]></sql>
+    <rollback><sql>DROP TABLE users;</sql></rollback>
+  </changeSet>
+
+  <changeSet id="0002-role-permissions" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE role_permissions (
+        role_id       uuid NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
+        permission_id uuid NOT NULL REFERENCES permissions(id) ON DELETE CASCADE,
+        PRIMARY KEY (role_id, permission_id)
+      );
+    ]]></sql>
+    <rollback><sql>DROP TABLE role_permissions;</sql></rollback>
+  </changeSet>
+
+  <changeSet id="0002-user-roles" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE user_roles (
+        user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        role_id uuid NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
+        PRIMARY KEY (user_id, role_id)
+      );
+    ]]></sql>
+    <rollback><sql>DROP TABLE user_roles;</sql></rollback>
+  </changeSet>
+
+</databaseChangeLog>

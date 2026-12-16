@@ -1,0 +1,79 @@
+<div class="chat">
+  <aside class="rooms">
+    <div class="rooms-head">
+      <h2>Salons</h2>
+      <button mat-icon-button matTooltip="Nouveau salon" (click)="createRoom()">
+        <mat-icon>add</mat-icon>
+      </button>
+    </div>
+    <div class="rooms-list">
+      @for (r of rooms(); track r.id) {
+        <button class="room" [class.active]="activeRoom()?.id === r.id" (click)="select(r)">
+          <mat-icon class="room-icon">{{ r.type === 'DIRECT' ? 'person' : 'groups' }}</mat-icon>
+          <div class="room-info">
+            <div class="room-name">{{ r.name }}</div>
+            <div class="room-members">{{ r.memberCount }} membre{{ r.memberCount > 1 ? 's' : '' }}</div>
+          </div>
+          @if (hasUnread(r.id)) { <span class="unread-dot"></span> }
+        </button>
+      }
+      @if (rooms().length === 0) {
+        <div class="rooms-empty">Aucun salon. Créez-en un.</div>
+      }
+    </div>
+  </aside>
+
+  <section class="conversation">
+    @if (activeRoom(); as room) {
+      <header class="conv-head">
+        <div>
+          <div class="conv-name">{{ room.name }}</div>
+          <div class="conv-members">{{ room.members.join(', ') }}</div>
+        </div>
+        <mat-form-field appearance="outline" class="search" subscriptSizing="dynamic">
+          <mat-icon matPrefix>search</mat-icon>
+          <input matInput [(ngModel)]="search" (ngModelChange)="loadHistory()" placeholder="Rechercher" />
+        </mat-form-field>
+      </header>
+
+      <div class="thread" #thread>
+        @for (m of messages(); track m.id) {
+          <div class="msg" [class.mine]="isMine(m)">
+            <div class="bubble">
+              @if (!isMine(m)) { <div class="sender">{{ m.sender }}</div> }
+              <div class="content">{{ m.content }}</div>
+              <div class="meta">
+                @if (m.pinned) { <mat-icon class="pin-on">push_pin</mat-icon> }
+                <span>{{ m.sentAt | date: 'HH:mm' }}</span>
+                <button class="pin-btn" mat-icon-button (click)="togglePin(m)"
+                        [matTooltip]="m.pinned ? 'Désépingler' : 'Épingler'">
+                  <mat-icon>push_pin</mat-icon>
+                </button>
+              </div>
+            </div>
+          </div>
+        }
+        @if (messages().length === 0) {
+          <div class="thread-empty">Aucun message.</div>
+        }
+      </div>
+
+      <footer class="composer">
+        <input
+          [(ngModel)]="draft"
+          (keydown.enter)="send()"
+          placeholder="Écrire un message…"
+          class="composer-input"
+        />
+        <button mat-flat-button color="primary" (click)="send()" [disabled]="!draft.trim()">
+          <mat-icon>send</mat-icon>
+        </button>
+      </footer>
+    } @else {
+      <div class="no-room">
+        <mat-icon>forum</mat-icon>
+        <p>Sélectionnez un salon ou créez-en un pour commencer.</p>
+      </div>
+    }
+  </section>
+</div>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+  <!-- "Historique des modifications avec avant/après" (SPEC §9.4) — field-level before/after
+       diff linked to an existing audit_logs row. Only the changed fields are stored (never a
+       full entity dump), and only for updates on entities that don't already have a dedicated
+       history mechanism (certification renewals, document validation states, apron coordination
+       status trail keep their own tables). -->
+  <changeSet id="0031-audit-changes" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE audit_changes (
+        id           uuid PRIMARY KEY,
+        version      bigint,
+        created_at   timestamptz,
+        updated_at   timestamptz,
+        created_by   varchar(255),
+        updated_by   varchar(255),
+        audit_log_id uuid NOT NULL REFERENCES audit_logs(id) ON DELETE CASCADE,
+        field_name   varchar(100) NOT NULL,
+        old_value    text,
+        new_value    text
+      );
+      CREATE INDEX idx_audit_changes_log ON audit_changes(audit_log_id);
+    ]]></sql>
+    <rollback><sql>DROP TABLE audit_changes;</sql></rollback>
+  </changeSet>
+
+</databaseChangeLog>

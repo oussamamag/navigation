@@ -1,0 +1,39 @@
+# Scan de vulnérabilités d'une image publiée (Trivy). Échoue si une faille CRITIQUE corrigeable est
+# trouvée : la tâche update-gitops ne s'exécute alors pas, et rien n'est déployé par ArgoCD.
+# --ignore-unfixed : seules les failles pour lesquelles un correctif existe bloquent (actionnables).
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: trivy-scan
+  namespace: tekton-pipelines
+spec:
+  params:
+    - name: IMAGE
+      type: string
+      description: Image à scanner, avec son étiquette (ex. khouloud01/navigation-backend:<sha>).
+    - name: SEVERITY
+      type: string
+      default: CRITICAL
+  steps:
+    - name: scan
+      image: aquasec/trivy:0.58.1
+      computeResources:
+        requests: { cpu: 250m, memory: 256Mi }
+        limits: { memory: 1Gi }
+      env:
+        - { name: TRIVY_CACHE_DIR, value: /tmp/trivy-cache }
+      args:
+        - image
+        - --scanners=vuln
+        - --severity=$(params.SEVERITY)
+        - --ignore-unfixed
+        - --exit-code=1
+        - --no-progress
+        - --timeout=15m
+        - --ignorefile=/etc/trivy/trivyignore.yaml   # exceptions justifiées et datées (trivy-ignore.yaml)
+        - $(params.IMAGE)
+      volumeMounts:
+        - { name: trivy-ignore, mountPath: /etc/trivy, readOnly: true }
+  volumes:
+    - name: trivy-ignore
+      configMap: { name: trivy-ignore }

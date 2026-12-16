@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+  <!--
+    Bureau de piste — inter-service coordination routing (cahier des charges §8.2 "coordination
+    interservices"): an apron log entry can be explicitly routed to another service (ATC, AIS,
+    RH_FORMATION, QUALITE or SUPERVISEUR), which then acknowledges / resolves / rejects it. A
+    nullable extension of apron_log rather than a new entity — at most one active routing exists
+    per entry, so a few columns are simpler and still correct (see ApronLog / ApronCoordinationService).
+  -->
+
+  <changeSet id="0029-apron-coordination-columns" author="navigation">
+    <sql><![CDATA[
+      ALTER TABLE apron_log ADD COLUMN coordination_target varchar(16);
+      ALTER TABLE apron_log ADD COLUMN coordination_status varchar(16);
+      ALTER TABLE apron_log ADD COLUMN coordination_note varchar(1000);
+      ALTER TABLE apron_log ADD COLUMN coordination_routed_by varchar(64);
+      ALTER TABLE apron_log ADD COLUMN coordination_routed_at timestamptz;
+      ALTER TABLE apron_log ADD COLUMN coordination_resolution_note varchar(1000);
+      ALTER TABLE apron_log ADD COLUMN coordination_responded_by varchar(64);
+      ALTER TABLE apron_log ADD COLUMN coordination_responded_at timestamptz;
+
+      CREATE INDEX idx_apron_log_coordination ON apron_log(coordination_target, coordination_status);
+    ]]></sql>
+    <rollback>
+      <sql>DROP INDEX IF EXISTS idx_apron_log_coordination;</sql>
+      <sql>ALTER TABLE apron_log DROP COLUMN coordination_target;</sql>
+      <sql>ALTER TABLE apron_log DROP COLUMN coordination_status;</sql>
+      <sql>ALTER TABLE apron_log DROP COLUMN coordination_note;</sql>
+      <sql>ALTER TABLE apron_log DROP COLUMN coordination_routed_by;</sql>
+      <sql>ALTER TABLE apron_log DROP COLUMN coordination_routed_at;</sql>
+      <sql>ALTER TABLE apron_log DROP COLUMN coordination_resolution_note;</sql>
+      <sql>ALTER TABLE apron_log DROP COLUMN coordination_responded_by;</sql>
+      <sql>ALTER TABLE apron_log DROP COLUMN coordination_responded_at;</sql>
+    </rollback>
+  </changeSet>
+
+  <changeSet id="0029-apron-coordination-permissions" author="navigation">
+    <sql><![CDATA[
+      INSERT INTO permissions (id, version, created_at, created_by, code, description) VALUES
+        (gen_random_uuid(),0,now(),'system','APRON:COORDINATE',
+         'Acknowledge/resolve/reject apron coordination routed to my service');
+
+      -- Only the services an apron entry can actually be routed to (CoordinationTarget) may act
+      -- on coordination routed to them. PISTE routes (via APRON:UPDATE, already granted) but is
+      -- never itself a routing target, so it does not need this permission.
+      INSERT INTO role_permissions (role_id, permission_id)
+        SELECT r.id, p.id FROM roles r, permissions p
+        WHERE r.code IN ('ATC','AIS','RH_FORMATION','QUALITE','SUPERVISEUR')
+          AND p.code = 'APRON:COORDINATE';
+    ]]></sql>
+    <rollback>
+      <sql>DELETE FROM role_permissions WHERE permission_id IN (SELECT id FROM permissions WHERE code = 'APRON:COORDINATE');</sql>
+      <sql>DELETE FROM permissions WHERE code = 'APRON:COORDINATE';</sql>
+    </rollback>
+  </changeSet>
+
+</databaseChangeLog>

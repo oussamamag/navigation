@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+  <!-- Agents, certifications and their reference tables (Phase 1C). -->
+
+  <changeSet id="0004-services" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE services (
+        id         uuid PRIMARY KEY,
+        version    bigint,
+        created_at timestamptz,
+        updated_at timestamptz,
+        created_by varchar(255),
+        updated_by varchar(255),
+        code       varchar(32)  NOT NULL UNIQUE,
+        name       varchar(120) NOT NULL
+      );
+    ]]></sql>
+    <rollback><sql>DROP TABLE services;</sql></rollback>
+  </changeSet>
+
+  <changeSet id="0004-certification-types" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE certification_types (
+        id              uuid PRIMARY KEY,
+        version         bigint,
+        created_at      timestamptz,
+        updated_at      timestamptz,
+        created_by      varchar(255),
+        updated_by      varchar(255),
+        code            varchar(32)  NOT NULL UNIQUE,
+        name            varchar(120) NOT NULL,
+        validity_months integer
+      );
+    ]]></sql>
+    <rollback><sql>DROP TABLE certification_types;</sql></rollback>
+  </changeSet>
+
+  <changeSet id="0004-agents" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE agents (
+        id           uuid PRIMARY KEY,
+        version      bigint,
+        created_at   timestamptz,
+        updated_at   timestamptz,
+        created_by   varchar(255),
+        updated_by   varchar(255),
+        matricule    varchar(32)  NOT NULL UNIQUE,
+        first_name   varchar(80)  NOT NULL,
+        last_name    varchar(80)  NOT NULL,
+        job_function varchar(120),
+        email        varchar(160),
+        active       boolean      NOT NULL,
+        service_id   uuid REFERENCES services(id) ON DELETE SET NULL
+      );
+    ]]></sql>
+    <rollback><sql>DROP TABLE agents;</sql></rollback>
+  </changeSet>
+
+  <changeSet id="0004-certifications" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE certifications (
+        id          uuid PRIMARY KEY,
+        version     bigint,
+        created_at  timestamptz,
+        updated_at  timestamptz,
+        created_by  varchar(255),
+        updated_by  varchar(255),
+        agent_id    uuid NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
+        type_id     uuid NOT NULL REFERENCES certification_types(id),
+        reference   varchar(80),
+        issue_date  date,
+        expiry_date date,
+        notes       varchar(500)
+      );
+      CREATE INDEX idx_certifications_agent  ON certifications(agent_id);
+      CREATE INDEX idx_certifications_expiry ON certifications(expiry_date);
+    ]]></sql>
+    <rollback><sql>DROP TABLE certifications;</sql></rollback>
+  </changeSet>
+
+  <changeSet id="0004-seed-services" author="navigation">
+    <sql><![CDATA[
+      INSERT INTO services (id, version, created_at, created_by, code, name) VALUES
+        (gen_random_uuid(), 0, now(), 'system', 'TWR', 'Tour de contrôle'),
+        (gen_random_uuid(), 0, now(), 'system', 'APP', 'Approche'),
+        (gen_random_uuid(), 0, now(), 'system', 'ACC', 'Centre de contrôle régional'),
+        (gen_random_uuid(), 0, now(), 'system', 'BDP', 'Bureau de piste'),
+        (gen_random_uuid(), 0, now(), 'system', 'AIS', 'Information aéronautique'),
+        (gen_random_uuid(), 0, now(), 'system', 'RH',  'Ressources humaines / Formation'),
+        (gen_random_uuid(), 0, now(), 'system', 'QS',  'Qualité / Sécurité');
+    ]]></sql>
+    <rollback><sql>DELETE FROM services;</sql></rollback>
+  </changeSet>
+
+  <changeSet id="0004-seed-certification-types" author="navigation">
+    <sql><![CDATA[
+      INSERT INTO certification_types (id, version, created_at, created_by, code, name, validity_months) VALUES
+        (gen_random_uuid(), 0, now(), 'system', 'LICENCE',      'Licence',                NULL),
+        (gen_random_uuid(), 0, now(), 'system', 'QUALIF',       'Qualification',          NULL),
+        (gen_random_uuid(), 0, now(), 'system', 'TWR_RATING',   'Habilitation tour',      12),
+        (gen_random_uuid(), 0, now(), 'system', 'RADAR_RATING', 'Habilitation radar',     12),
+        (gen_random_uuid(), 0, now(), 'system', 'SAFETY',       'Formation sécurité',     24),
+        (gen_random_uuid(), 0, now(), 'system', 'ENGLISH',      'Anglais aéronautique',   36),
+        (gen_random_uuid(), 0, now(), 'system', 'MEDICAL',      'Aptitude médicale',      12),
+        (gen_random_uuid(), 0, now(), 'system', 'RECURRENT',    'Recyclage périodique',   12);
+    ]]></sql>
+    <rollback><sql>DELETE FROM certification_types;</sql></rollback>
+  </changeSet>
+
+</databaseChangeLog>

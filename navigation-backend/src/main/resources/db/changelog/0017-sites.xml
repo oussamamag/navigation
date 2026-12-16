@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+  <!-- Multi-site supervision (Phase 4.1). Physical sites, the services -> site link, and the
+       SITES:* permissions + role grants (SPEC §8). -->
+
+  <changeSet id="0017-sites" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE sites (
+        id         uuid PRIMARY KEY,
+        version    bigint,
+        created_at timestamptz,
+        updated_at timestamptz,
+        created_by varchar(255),
+        updated_by varchar(255),
+        code       varchar(16)  NOT NULL UNIQUE,
+        name       varchar(120) NOT NULL,
+        icao_code  varchar(8),
+        city       varchar(120),
+        country    varchar(80),
+        timezone   varchar(64)  NOT NULL DEFAULT 'UTC',
+        active     boolean      NOT NULL DEFAULT true,
+        latitude   double precision,
+        longitude  double precision
+      );
+    ]]></sql>
+    <rollback><sql>DROP TABLE sites;</sql></rollback>
+  </changeSet>
+
+  <changeSet id="0017-services-site-fk" author="navigation">
+    <sql><![CDATA[
+      ALTER TABLE services ADD COLUMN site_id uuid REFERENCES sites(id) ON DELETE SET NULL;
+      CREATE INDEX idx_services_site ON services(site_id);
+    ]]></sql>
+    <rollback><sql>
+      DROP INDEX idx_services_site;
+      ALTER TABLE services DROP COLUMN site_id;
+    </sql></rollback>
+  </changeSet>
+
+  <changeSet id="0017-seed-sites" author="navigation">
+    <sql><![CDATA[
+      INSERT INTO sites (id, version, created_at, created_by, code, name, icao_code, city, country,
+                         timezone, active, latitude, longitude) VALUES
+        (gen_random_uuid(), 0, now(), 'system', 'ALG', 'Siege - Alger (Houari Boumediene)',
+           'DAAG', 'Alger',          'Algerie', 'Africa/Algiers', true, 36.6910, 3.2154),
+        (gen_random_uuid(), 0, now(), 'system', 'ORN', 'Station - Oran (Ahmed Ben Bella)',
+           'DAOO', 'Oran',           'Algerie', 'Africa/Algiers', true, 35.6240, -0.6212),
+        (gen_random_uuid(), 0, now(), 'system', 'OGX', 'Station - Hassi Messaoud (Oued Irara)',
+           'DAUH', 'Hassi Messaoud', 'Algerie', 'Africa/Algiers', true, 31.6730, 6.1404);
+    ]]></sql>
+    <rollback><sql>DELETE FROM sites;</sql></rollback>
+  </changeSet>
+
+  <changeSet id="0017-backfill-services-site" author="navigation">
+    <!-- Attach every existing service to the primary site (ALG). Demo data may re-distribute them. -->
+    <sql><![CDATA[
+      UPDATE services SET site_id = (SELECT id FROM sites WHERE code = 'ALG') WHERE site_id IS NULL;
+    ]]></sql>
+    <rollback><sql>UPDATE services SET site_id = NULL;</sql></rollback>
+  </changeSet>
+
+  <changeSet id="0017-seed-permissions" author="navigation">
+    <sql><![CDATA[
+      INSERT INTO permissions (id, version, created_at, created_by, code, description) VALUES
+        (gen_random_uuid(), 0, now(), 'system', 'SITES:READ',   'Read sites and supervision roll-up'),
+        (gen_random_uuid(), 0, now(), 'system', 'SITES:CREATE', 'Create sites'),
+        (gen_random_uuid(), 0, now(), 'system', 'SITES:UPDATE', 'Update sites'),
+        (gen_random_uuid(), 0, now(), 'system', 'SITES:DELETE', 'Delete sites');
+    ]]></sql>
+    <rollback><sql>DELETE FROM permissions WHERE code LIKE 'SITES:%';</sql></rollback>
+  </changeSet>
+
+  <changeSet id="0017-seed-role-permissions" author="navigation">
+    <!-- ADMIN already holds '*'. Supervision reads for SUPERVISEUR and QUALITE (SPEC §8). -->
+    <sql><![CDATA[
+      INSERT INTO role_permissions (role_id, permission_id)
+        SELECT r.id, p.id FROM roles r, permissions p
+        WHERE r.code = 'SUPERVISEUR' AND p.code = 'SITES:READ';
+
+      INSERT INTO role_permissions (role_id, permission_id)
+        SELECT r.id, p.id FROM roles r, permissions p
+        WHERE r.code = 'QUALITE' AND p.code = 'SITES:READ';
+    ]]></sql>
+    <rollback><sql>
+      DELETE FROM role_permissions WHERE permission_id IN
+        (SELECT id FROM permissions WHERE code LIKE 'SITES:%');
+    </sql></rollback>
+  </changeSet>
+
+</databaseChangeLog>

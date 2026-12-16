@@ -1,0 +1,57 @@
+# --- Java / Maven ---
+navigation-backend/target/
+*.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+.mvn/timing.properties
+
+# --- Node / Angular ---
+navigation-frontend/node_modules/
+navigation-frontend/dist/
+navigation-frontend/.angular/
+navigation-frontend/npm-debug.log*
+navigation-frontend/.nx/
+
+# --- tools/infra-explorer (presentation tool, same Node pattern) ---
+tools/infra-explorer/node_modules/
+tools/infra-explorer/dist/
+
+# --- Env / secrets ---
+.env
+*.local
+infra/.env
+
+# --- IDE / OS ---
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# --- Logs / tmp ---
+*.log
+/tmp/
+
+# --- Docker volumes (local) ---
+infra/data/
+
+# --- Local document storage (ADR 0003) ---
+navigation-backend/data/
+/data/
+
+# --- Local database backups (infra/scripts/backup-postgres.sh) ---
+infra/backups/
+
+# Instructions locales de l'assistant IA (non publiées)
+CLAUDE.md
+
+# Outil de présentation de soutenance (non publié avec le produit)
+tools/infra-explorer/
+
+# Documentation de travail (notes, guides, rapports) -- gardée en local uniquement
+docs/
+
+# Fichiers locaux : sauvegarde du dépôt (git bundle), présentation, config de l'éditeur
+*.bundle
+*.pptx
+.claude/

@@ -1,0 +1,138 @@
+<app-page-header
+  title="Sécurité du compte"
+  subtitle="Double authentification (MFA) et sessions actives (SPEC §9.1)"
+>
+</app-page-header>
+
+<div class="security-grid">
+  <mat-card class="security-card">
+    <h2><mat-icon>verified_user</mat-icon> Double authentification (TOTP)</h2>
+    <p class="hint">
+      Protège votre compte avec un code à 6 chiffres généré par une application d'authentification
+      (Google Authenticator, Authy, etc.), en plus de votre mot de passe.
+    </p>
+
+    @if (loadingMfa()) {
+      <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+    } @else if (!enrollment()) {
+      @if (mfaStatus()?.enabled) {
+        <div class="status status-on">
+          <mat-icon>lock</mat-icon>
+          <span>Activée</span>
+        </div>
+
+        @if (!showDisableForm()) {
+          <button mat-stroked-button color="warn" (click)="toggleDisableForm()">
+            Désactiver la double authentification
+          </button>
+        } @else {
+          <form [formGroup]="disableForm" (ngSubmit)="submitDisable()">
+            <p class="hint">
+              Pour désactiver, confirmez votre mot de passe actuel et un code valide.
+            </p>
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>Mot de passe actuel</mat-label>
+              <input matInput type="password" formControlName="currentPassword" autocomplete="current-password" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>Code de vérification</mat-label>
+              <input matInput formControlName="code" inputmode="numeric" maxlength="6" />
+            </mat-form-field>
+            <div class="actions">
+              <button mat-flat-button color="warn" type="submit" [disabled]="savingMfa() || disableForm.invalid">
+                Confirmer la désactivation
+              </button>
+              <button mat-button type="button" [disabled]="savingMfa()" (click)="toggleDisableForm()">
+                Annuler
+              </button>
+            </div>
+          </form>
+        }
+      } @else {
+        <div class="status status-off">
+          <mat-icon>lock_open</mat-icon>
+          <span>Désactivée</span>
+        </div>
+        <button mat-flat-button color="primary" [disabled]="savingMfa()" (click)="startEnrollment()">
+          <mat-icon>qr_code_2</mat-icon> Activer la double authentification
+        </button>
+      }
+    } @else {
+      <!-- Enrollment in progress: secret generated, MFA not enabled until a valid code is confirmed. -->
+      <p class="hint">
+        Scannez ce code avec votre application d'authentification, puis saisissez le code généré
+        pour activer la double authentification.
+      </p>
+      <img class="qr" [src]="enrollment()!.qrCodeDataUri" alt="Code QR de double authentification" />
+      <p class="manual-entry">
+        Saisie manuelle : <code>{{ enrollment()!.secret }}</code>
+      </p>
+
+      <form [formGroup]="confirmForm" (ngSubmit)="confirmEnrollment()">
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Code de vérification</mat-label>
+          <input matInput formControlName="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" />
+        </mat-form-field>
+        <div class="actions">
+          <button mat-flat-button color="primary" type="submit" [disabled]="savingMfa() || confirmForm.invalid">
+            Activer
+          </button>
+          <button mat-button type="button" [disabled]="savingMfa()" (click)="cancelEnrollment()">
+            Annuler
+          </button>
+        </div>
+      </form>
+    }
+  </mat-card>
+
+  <mat-card class="security-card">
+    <h2><mat-icon>devices</mat-icon> Sessions actives</h2>
+    <p class="hint">
+      Appareils actuellement connectés à votre compte. Révoquez une session pour forcer une
+      nouvelle connexion sur cet appareil.
+    </p>
+
+    @if (loadingSessions()) {
+      <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+    } @else {
+      @if (sessions().length === 0) {
+        <p class="empty">Aucune session active.</p>
+      } @else {
+        <ul class="session-list">
+          @for (session of sessions(); track session.id) {
+            <li class="session-item">
+              <mat-icon class="session-icon">{{ session.current ? 'smartphone' : 'devices_other' }}</mat-icon>
+              <div class="session-info">
+                <div class="session-device">
+                  {{ session.deviceLabel || 'Appareil inconnu' }}
+                  @if (session.current) {
+                    <span class="badge-current">session actuelle</span>
+                  }
+                </div>
+                <div class="session-meta">
+                  {{ session.ip || 'IP inconnue' }} · dernière activité {{ session.lastSeenAt | date: 'short' }}
+                </div>
+              </div>
+              <button
+                mat-icon-button
+                color="warn"
+                aria-label="Révoquer cette session"
+                [matTooltip]="session.current ? 'Révoquer (vous déconnecte)' : 'Révoquer cette session'"
+                [disabled]="revokingId() === session.id"
+                (click)="revoke(session)"
+              >
+                <mat-icon>logout</mat-icon>
+              </button>
+            </li>
+          }
+        </ul>
+
+        @if (sessions().length > 1) {
+          <button mat-stroked-button [disabled]="revokingOthers()" (click)="revokeOthers()">
+            <mat-icon>devices_off</mat-icon> Déconnecter les autres sessions
+          </button>
+        }
+      }
+    }
+  </mat-card>
+</div>

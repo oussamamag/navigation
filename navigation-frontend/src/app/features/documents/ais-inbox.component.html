@@ -1,0 +1,86 @@
+<app-page-header
+  title="Mes documents AIS"
+  subtitle="Documents qui vous ont été distribués — accusez réception (SPEC §3.5)">
+  @if (unreadCount() > 0) {
+    <span class="unread-pill">{{ unreadCount() }} non lu(s)</span>
+  }
+</app-page-header>
+
+<mat-card class="table-card">
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+  }
+
+  <div class="table-scroll">
+    <table mat-table [dataSource]="items()" class="inbox-table">
+      <ng-container matColumnDef="title">
+        <th mat-header-cell *matHeaderCellDef>Titre</th>
+        <td mat-cell *matCellDef="let d">
+          <div class="title-cell">
+            <mat-icon class="doc-icon" [class.unread]="!d.read">
+              {{ d.read ? 'drafts' : 'mark_email_unread' }}
+            </mat-icon>
+            <span class="title" [class.strong]="!d.read">{{ d.title }}</span>
+          </div>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="aisType">
+        <th mat-header-cell *matHeaderCellDef>Type</th>
+        <td mat-cell *matCellDef="let d">
+          <span class="ais-badge" [class.other]="d.aisType === 'OTHER'">{{ d.aisType }}</span>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="reference">
+        <th mat-header-cell *matHeaderCellDef>Référence</th>
+        <td mat-cell *matCellDef="let d" class="muted">{{ d.reference || '—' }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="effective">
+        <th mat-header-cell *matHeaderCellDef>Effet</th>
+        <td mat-cell *matCellDef="let d" class="muted">
+          {{ d.effectiveDate ? (d.effectiveDate | date: 'dd/MM/yyyy') : '—' }}
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="expiry">
+        <th mat-header-cell *matHeaderCellDef>Expiration</th>
+        <td mat-cell *matCellDef="let d" class="muted">
+          {{ d.expiryDate ? (d.expiryDate | date: 'dd/MM/yyyy') : '—' }}
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="status">
+        <th mat-header-cell *matHeaderCellDef>Statut</th>
+        <td mat-cell *matCellDef="let d">
+          @if (d.read) {
+            <span class="read-yes">
+              <mat-icon>check_circle</mat-icon> Lu le {{ d.readAt | date: 'dd/MM/yyyy HH:mm' }}
+            </span>
+          } @else {
+            <span class="read-no"><mat-icon>schedule</mat-icon> Non lu</span>
+          }
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="actions">
+        <th mat-header-cell *matHeaderCellDef class="actions-col"></th>
+        <td mat-cell *matCellDef="let d" class="actions-col">
+          @if (!d.read) {
+            <button mat-stroked-button (click)="markRead(d, $event)">
+              <mat-icon>done</mat-icon> Marquer lu
+            </button>
+          }
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns" class="clickable" (click)="open(row)"></tr>
+    </table>
+  </div>
+
+  @if (!loading() && items().length === 0) {
+    <div class="navigation-empty"><mat-icon>inbox</mat-icon><p>Aucun document distribué.</p></div>
+  }
+</mat-card>

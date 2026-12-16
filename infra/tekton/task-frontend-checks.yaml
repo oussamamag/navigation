@@ -1,0 +1,27 @@
+# Gate: lints the frontend *before* build-frontend ever runs Kaniko, so a lint failure blocks the
+# image build the same way a backend test failure now blocks navigation-backend/Dockerfile.ci (see
+# pom.xml's -DskipTests removal). Deliberately `ng lint` only, not `ng test`: a real `ng test` run needs a
+# headless Chrome (karma) inside this Task's container, which is a meaningfully bigger chunk of
+# new infra (base image, flags, CI-specific launcher config) than this gate is worth right now --
+# `ng lint` is fast, has zero extra runtime deps beyond what `npm ci` already pulls in, and catches
+# the same class of "nobody ran anything before building the image" gap. Revisit `ng test` only if
+# this project adds a Chrome-headless-friendly base image for other reasons.
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: frontend-checks
+  namespace: tekton-pipelines
+spec:
+  workspaces:
+    - name: source
+  steps:
+    - name: lint
+      # Same Node major version as navigation-frontend/Dockerfile's build stage, so a pass here
+      # means the real image build will see the same toolchain.
+      image: node:22-alpine
+      workingDir: $(workspaces.source.path)/navigation-frontend
+      script: |
+        #!/bin/sh
+        set -eu
+        npm ci
+        npm run lint

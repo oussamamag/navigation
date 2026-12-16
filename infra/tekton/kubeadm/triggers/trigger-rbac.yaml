@@ -1,0 +1,75 @@
+# Least-privilege identity for the EventListener (event-listener.yaml). This is deliberately
+# separate from tekton-build-bot (serviceaccount.yaml): tekton-build-bot's job is to run Pipeline
+# Tasks (clone + Kaniko, holding github-creds); this SA's only job is to let the EventListener's
+# sink pod *create* a PipelineRun and read the Triggers CRDs needed to resolve the binding/template
+# -- it never touches source code or pushes an image, so it gets neither github-creds nor registry
+# access. Modeled on Tekton Triggers' own getting-started rbac.yaml, trimmed to exactly what this
+# repo's single EventListener/TriggerBinding/TriggerTemplate/trigger actually needs.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: tekton-triggers-bot
+  namespace: tekton-pipelines
+---
+# Namespaced resources the EventListener sink needs to read (to resolve its own bindings/template)
+# and the one write it needs to perform (creating the PipelineRun the template produces).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: tekton-triggers-eventlistener-role
+  namespace: tekton-pipelines
+rules:
+  - apiGroups: ["triggers.tekton.dev"]
+    resources: ["eventlisteners", "triggerbindings", "triggertemplates", "triggers", "interceptors"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["tekton.dev"]
+    resources: ["pipelineruns"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get", "list", "watch"]
+  # EventListener pods record Kubernetes Events for observability (e.g. "created PipelineRun x").
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: tekton-triggers-eventlistener-binding
+  namespace: tekton-pipelines
+subjects:
+  - kind: ServiceAccount
+    name: tekton-triggers-bot
+    namespace: tekton-pipelines
+roleRef:
+  kind: Role
+  name: tekton-triggers-eventlistener-role
+  apiGroup: rbac.authorization.k8s.io
+---
+# clusterinterceptors is cluster-scoped (the "github" interceptor this EventListener uses is
+# registered as one by the Triggers install) -- RBAC only grants access to cluster-scoped
+# resources via a ClusterRole, a namespaced Role can't do it, so this is unavoidably
+# cluster-wide. It's read-only (get/list/watch) and scoped to exactly one resource type: nothing
+# here can modify a ClusterInterceptor or touch any other namespace.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: tekton-triggers-eventlistener-clusterrole
+rules:
+  - apiGroups: ["triggers.tekton.dev"]
+    resources: ["clusterinterceptors", "clustertriggerbindings"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: tekton-triggers-eventlistener-clusterbinding
+subjects:
+  - kind: ServiceAccount
+    name: tekton-triggers-bot
+    namespace: tekton-pipelines
+roleRef:
+  kind: ClusterRole
+  name: tekton-triggers-eventlistener-clusterrole
+  apiGroup: rbac.authorization.k8s.io

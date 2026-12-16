@@ -1,0 +1,125 @@
+<app-page-header title="Journal d’audit" subtitle="Traçabilité des connexions et actions (SPEC §9.4 / §15)"></app-page-header>
+
+<mat-card class="table-card">
+  <div class="toolbar">
+    <mat-form-field appearance="outline" class="actor" subscriptSizing="dynamic">
+      <mat-icon matPrefix>person_search</mat-icon>
+      <mat-label>Utilisateur</mat-label>
+      <input matInput [(ngModel)]="actor" (ngModelChange)="onActor()" placeholder="nom" />
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="action" subscriptSizing="dynamic">
+      <mat-label>Action</mat-label>
+      <mat-select [(ngModel)]="action" (selectionChange)="onAction()">
+        <mat-option value="">Toutes</mat-option>
+        @for (a of actions; track a) { <mat-option [value]="a">{{ a }}</mat-option> }
+      </mat-select>
+    </mat-form-field>
+  </div>
+
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+  }
+
+  <div class="table-scroll">
+    <table mat-table [dataSource]="entries()" multiTemplateDataRows class="audit-table">
+      <ng-container matColumnDef="timestamp">
+        <th mat-header-cell *matHeaderCellDef>Horodatage</th>
+        <td mat-cell *matCellDef="let e" class="mono">{{ e.timestamp | date: 'dd/MM/yyyy HH:mm:ss' }}</td>
+      </ng-container>
+      <ng-container matColumnDef="actor">
+        <th mat-header-cell *matHeaderCellDef>Utilisateur</th>
+        <td mat-cell *matCellDef="let e"><span class="actor-name">{{ e.actor }}</span></td>
+      </ng-container>
+      <ng-container matColumnDef="action">
+        <th mat-header-cell *matHeaderCellDef>Action</th>
+        <td mat-cell *matCellDef="let e"><span class="action-chip">{{ e.action }}</span></td>
+      </ng-container>
+      <ng-container matColumnDef="request">
+        <th mat-header-cell *matHeaderCellDef>Requête</th>
+        <td mat-cell *matCellDef="let e" class="muted">
+          @if (e.httpMethod) { <span class="method">{{ e.httpMethod }}</span> }
+          <span class="path">{{ e.path }}</span>
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="status">
+        <th mat-header-cell *matHeaderCellDef>Statut</th>
+        <td mat-cell *matCellDef="let e">
+          <span class="status" [class]="statusClass(e.statusCode)">{{ e.statusCode ?? '—' }}</span>
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="ip">
+        <th mat-header-cell *matHeaderCellDef>IP</th>
+        <td mat-cell *matCellDef="let e" class="mono muted">{{ e.ip }}</td>
+      </ng-container>
+      <ng-container matColumnDef="expand">
+        <th mat-header-cell *matHeaderCellDef></th>
+        <td mat-cell *matCellDef="let e">
+          @if (e.changes?.length) {
+            <button
+              type="button"
+              mat-icon-button
+              class="expand-toggle"
+              [class.open]="isExpanded(e)"
+              [attr.aria-label]="isExpanded(e) ? 'Masquer le détail' : 'Voir le détail avant/après'"
+              [attr.aria-expanded]="isExpanded(e)"
+              (click)="$event.stopPropagation(); toggleExpanded(e)"
+            >
+              <mat-icon>expand_more</mat-icon>
+            </button>
+          }
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="diff">
+        <td mat-cell *matCellDef="let e" [attr.colspan]="columns.length" class="diff-cell">
+          @if (isExpanded(e)) {
+            <div class="diff-panel">
+              <table class="diff-table">
+                <thead>
+                  <tr>
+                    <th>Champ</th>
+                    <th>Avant</th>
+                    <th>Après</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (c of e.changes; track c.field) {
+                    <tr>
+                      <td class="diff-field">{{ c.field }}</td>
+                      <td class="diff-old">{{ c.oldValue ?? '—' }}</td>
+                      <td class="diff-new">{{ c.newValue ?? '—' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr
+        mat-row
+        *matRowDef="let row; columns: columns"
+        class="entry-row"
+        [class.has-diff]="row.changes?.length"
+        [class.expanded]="isExpanded(row)"
+        (click)="toggleExpanded(row)"
+      ></tr>
+      <tr mat-row *matRowDef="let row; columns: ['diff']" class="diff-row"></tr>
+    </table>
+  </div>
+
+  @if (!loading() && entries().length === 0) {
+    <div class="navigation-empty"><mat-icon>fact_check</mat-icon><p>Aucune entrée.</p></div>
+  }
+
+  <mat-paginator
+    [length]="total()"
+    [pageSize]="pageSize"
+    [pageIndex]="pageIndex"
+    [pageSizeOptions]="[25, 50, 100]"
+    (page)="onPage($event)"
+    showFirstLastButtons
+  ></mat-paginator>
+</mat-card>

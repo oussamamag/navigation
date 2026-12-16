@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+  <!--
+    Mémoire de conversation de l'assistant IA : chaque échange garde l'identifiant de la
+    conversation (le « fil ») à laquelle il appartient. L'assistant relit les derniers échanges du
+    même fil, et du même auteur, pour comprendre une question de suivi (« et combien de temps ? »).
+    Nullable : les échanges plus anciens et les autres fonctions IA (résumé, rapport…) n'ont pas de fil.
+  -->
+
+  <changeSet id="0035-ai-conversations-thread" author="navigation">
+    <sql><![CDATA[
+      ALTER TABLE ai_conversations ADD COLUMN thread_id uuid;
+      CREATE INDEX idx_ai_conversations_thread ON ai_conversations (thread_id, actor, created_at);
+    ]]></sql>
+    <rollback>
+      <sql>DROP INDEX IF EXISTS idx_ai_conversations_thread;</sql>
+      <sql>ALTER TABLE ai_conversations DROP COLUMN thread_id;</sql>
+    </rollback>
+  </changeSet>
+
+</databaseChangeLog>

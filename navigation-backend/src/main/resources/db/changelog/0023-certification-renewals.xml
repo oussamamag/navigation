@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+  <!-- "Historique des renouvellements" (SPEC §8.5) — one row per date change applied to a
+       certification, so overwriting issue_date/expiry_date no longer loses the prior value. -->
+  <changeSet id="0023-certification-renewals" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE certification_renewals (
+        id                   uuid PRIMARY KEY,
+        version              bigint,
+        created_at           timestamptz,
+        updated_at           timestamptz,
+        created_by           varchar(255),
+        updated_by           varchar(255),
+        certification_id     uuid NOT NULL REFERENCES certifications(id) ON DELETE CASCADE,
+        previous_issue_date  date,
+        previous_expiry_date date,
+        new_issue_date       date,
+        new_expiry_date      date,
+        renewed_by           varchar(64),
+        renewed_at           timestamptz NOT NULL
+      );
+      CREATE INDEX idx_certification_renewals_cert ON certification_renewals(certification_id);
+    ]]></sql>
+    <rollback><sql>DROP TABLE certification_renewals;</sql></rollback>
+  </changeSet>
+
+</databaseChangeLog>

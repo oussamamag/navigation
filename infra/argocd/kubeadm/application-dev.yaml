@@ -1,0 +1,27 @@
+# Application ArgoCD « navigation-dev » (cahier DevOps, section 6) : déploie overlays/dev du dépôt
+# GitOps séparé navigation-gitops dans le namespace navigation-dev du cluster kubeadm.
+#
+# Prérequis (voir overlays/dev/README.md dans navigation-gitops) :
+#   1. namespace navigation-dev et secrets backend-secret, postgres-secret, grafana-secret créés à la main ;
+#   2. accès en lecture d'ArgoCD au dépôt privé navigation-gitops (secret navigation-gitops-repo) ;
+#   3. règle de santé PVC dans argocd-cm (argocd-cm-pvc-health.yaml, déjà appliquée).
+#
+# Politique : auto-sync + self-heal, sans prune (une erreur dans Git ne supprime pas de ressource ;
+# suppression manuelle si nécessaire). Le namespace est créé à la main, d'où l'absence de CreateNamespace.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: navigation-dev
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/khouloudby/navigation-gitops.git
+    targetRevision: main
+    path: overlays/dev
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: navigation-dev
+  syncPolicy:
+    automated:
+      selfHeal: true

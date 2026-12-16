@@ -1,0 +1,11 @@
+# frontend/Dockerfile runs `npm ci` then `COPY . .` inside the build stage — node_modules/dist/
+# .angular must be excluded from the build context, otherwise the host's (possibly
+# wrong-OS/arch) node_modules or a stale dist/ would get copied over top of what npm ci / ng build
+# just produced inside the container.
+node_modules
+dist
+.angular
+*.log
+.git
+.idea
+.vscode

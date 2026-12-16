@@ -1,0 +1,39 @@
+# Example run against this repo, pushing to minikube's in-cluster registry addon.
+# Trigger with: kubectl create -n tekton-pipelines -f infra/tekton/pipelinerun.yaml
+# (kubectl create, not apply -- a PipelineRun is a one-shot record; re-running means deleting
+# the old one or letting the name's generateName-less clash fail on purpose.)
+#
+# Intentionally still tagged :latest, by design -- this is a manual/ad-hoc dev-convenience path
+# (git-revision is hardcoded to "master" below, not a real commit SHA), so there's no meaningful
+# unique tag to build here. The real per-commit unique tag only exists on the webhook-triggered
+# path (trigger-template.yaml), which substitutes the actual pushed SHA
+# ($(tt.params.git-revision), from the GitHub payload's body.after) for both image tags. Don't
+# force a SHA into this file artificially.
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  generateName: navigation-build-
+  namespace: tekton-pipelines
+spec:
+  pipelineRef: { name: navigation-build-and-push }
+  taskRunTemplate:
+    serviceAccountName: tekton-build-bot
+  params:
+    - name: git-url
+      value: https://github.com/khouloudby/Navigation.git
+    - name: git-revision
+      value: master
+    - name: backend-image
+      value: registry.kube-system.svc.cluster.local/navigation-backend:latest
+    - name: frontend-image
+      value: registry.kube-system.svc.cluster.local/navigation-frontend:latest
+    # Not overridden here -- falls back to the Pipeline param's default (khouloudby/Navigation
+    # itself, single-repo GitOps as of 2026-11-06, see pipeline-build-and-push.yaml), so
+    # update-gitops will push a real commit there even for a manual/ad-hoc run of this file.
+    # Swap in a throwaway fork's URL here instead if you're just testing the build/push tasks and
+    # don't want a stray "ci: bump..." commit landing on the real main branch.
+  workspaces:
+    - name: source
+      persistentVolumeClaim: { claimName: navigation-source }
+    - name: gitops-source
+      persistentVolumeClaim: { claimName: navigation-gitops-source }

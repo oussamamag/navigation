@@ -1,0 +1,77 @@
+# MinIO object storage — closes the ADR 0003 upgrade path (DocumentStorage interface already
+# supported it; MinioDocumentStorage was implemented and tested 2026-11-03, see
+# docs/DEPLOYMENT.md). Cloud-only: local/minikube dev stays on the filesystem PVC (ADR 0003
+# rationale — no extra service needed for local dev/demos).
+# The `minio-secret` (MINIO_ROOT_USER / MINIO_ROOT_PASSWORD) is NOT defined here on purpose:
+# a password must never be committed. It is supplied out-of-band (External Secrets Operator,
+# Sealed Secrets, or kubectl create secret) -- see README.md point 3.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: minio-data
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: minio
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: minio }
+  template:
+    metadata:
+      labels: { app: minio }
+    spec:
+      # bitnamilegacy/minio runs as a non-root user by default, which fails to initialize a fresh
+      # PVC owned by root (verified locally 2026-11-03: "file access denied, drive may be faulty").
+      # Same workaround as docker-compose.yml's minio service (`user: root`).
+      securityContext:
+        runAsUser: 0
+      containers:
+        - name: minio
+          # minio/minio and quay.io/minio/minio both refused anonymous pulls when checked
+          # 2026-11-03 (401/denied) -- bitnamilegacy/minio is the maintained free-tier mirror.
+          image: bitnamilegacy/minio:latest
+          command: ["minio", "server", "/data", "--console-address", ":9001"]
+          envFrom:
+            - secretRef: { name: minio-secret }
+          ports:
+            - containerPort: 9000
+            - containerPort: 9001
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          readinessProbe:
+            httpGet: { path: /minio/health/ready, port: 9000 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /minio/health/live, port: 9000 }
+            initialDelaySeconds: 15
+            periodSeconds: 15
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { cpu: 500m, memory: 512Mi }
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: minio-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: minio
+spec:
+  selector: { app: minio }
+  ports:
+    - name: api
+      port: 9000
+      targetPort: 9000
+    - name: console
+      port: 9001
+      targetPort: 9001

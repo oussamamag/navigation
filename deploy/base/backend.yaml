@@ -1,0 +1,78 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      # Attend que PostgreSQL accepte les connexions : évite le crash-loop bref au démarrage
+      # (le backend tente sinon la connexion avant que la base soit prête).
+      initContainers:
+        - name: wait-for-postgres
+          image: pgvector/pgvector:pg16   # même image que postgres.yaml : fournit pg_isready
+          command: ["sh", "-c", "until pg_isready -h postgres -p 5432; do echo 'attente de postgres'; sleep 2; done"]
+      containers:
+        - name: backend
+          # Overlays patch the tag/registry via kustomization.yaml's `images:` transformer.
+          image: navigation-backend:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8085
+          envFrom:
+            - configMapRef: { name: backend-config }
+            - secretRef: { name: backend-secret }
+          volumeMounts:
+            - name: documents-data
+              mountPath: /app/data/documents
+          # Same probe paths used by the Docker healthcheck (navigation-backend/Dockerfile) -- Spring Boot's
+          # actuator liveness/readiness groups are enabled (management.endpoint.health.probes).
+          # Le démarrage de Spring Boot prend ~70 s sur la VM kubeadm (1 CPU max) : sans cette sonde,
+          # la liveness (30 s + 3 x 15 s = 75 s) tuait le conteneur juste avant qu'il soit prêt.
+          # Les sondes liveness/readiness ne s'activent qu'après son succès. Jusqu'à 36 x 5 s = 3 min.
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8085 }
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8085 }
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8085 }
+            initialDelaySeconds: 30
+            periodSeconds: 15
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { cpu: "1", memory: 1Gi }
+      volumes:
+        - name: documents-data
+          persistentVolumeClaim:
+            claimName: documents-data
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: documents-data
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+spec:
+  selector:
+    app: backend
+  ports:
+    - port: 8085
+      targetPort: 8085

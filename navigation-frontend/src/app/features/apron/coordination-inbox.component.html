@@ -1,0 +1,77 @@
+<app-page-header
+  title="Coordination interservices"
+  subtitle="Entrées du journal bureau de piste routées vers mon service (SPEC §8.2)">
+  <mat-button-toggle-group [(ngModel)]="status" (change)="load()" hideSingleSelectionIndicator>
+    <mat-button-toggle value="ROUTED">À traiter</mat-button-toggle>
+    <mat-button-toggle value="ACKNOWLEDGED">Pris en charge</mat-button-toggle>
+    <mat-button-toggle [value]="''">Tout</mat-button-toggle>
+  </mat-button-toggle-group>
+</app-page-header>
+
+@if (loading()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+
+@if (!loading() && entries().length === 0) {
+  <div class="empty">
+    <mat-icon>task_alt</mat-icon>
+    <p>Rien à traiter pour le moment.</p>
+  </div>
+}
+
+<div class="list">
+  @for (e of entries(); track e.id) {
+    <mat-card class="entry" [class]="e.coordinationStatus?.toLowerCase()">
+      <div class="body">
+        <div class="top">
+          <span class="cat">{{ e.category }}</span>
+          @if (e.flightNumber) { <span class="flight">{{ e.flightNumber }}</span> }
+          <span class="status-tag">{{ e.coordinationStatus }}</span>
+        </div>
+        <div class="message">{{ e.message }}</div>
+        @if (e.coordinationNote) { <div class="note">Note : {{ e.coordinationNote }}</div> }
+        <div class="meta">
+          Routé par {{ e.coordinationRoutedBy }} le {{ e.coordinationRoutedAt | date: 'dd/MM HH:mm':'UTC' }}
+          @if (e.coordinationRespondedBy) {
+            · traité par {{ e.coordinationRespondedBy }}
+          }
+          @if (e.coordinationStatus === 'REJECTED' && e.coordinationResolutionNote) {
+            · motif : {{ e.coordinationResolutionNote }}
+          }
+        </div>
+
+        @if (rejectingId() === e.id) {
+          <div class="reject-form">
+            <input
+              class="reason"
+              [(ngModel)]="rejectReason"
+              placeholder="Motif du rejet (obligatoire)"
+              (keydown.enter)="submitReject(e)" />
+            <button mat-flat-button color="warn" (click)="submitReject(e)" [disabled]="!rejectReason.trim()">
+              Confirmer le rejet
+            </button>
+            <button mat-stroked-button (click)="cancelReject()">Annuler</button>
+          </div>
+        }
+      </div>
+
+      @if (e.coordinationStatus === 'ROUTED' || e.coordinationStatus === 'ACKNOWLEDGED') {
+        <div class="actions">
+          @if (e.coordinationStatus === 'ROUTED') {
+            <button mat-stroked-button (click)="acknowledge(e)">
+              <mat-icon>check</mat-icon> Accuser réception
+            </button>
+          }
+          @if (e.coordinationStatus === 'ACKNOWLEDGED') {
+            <button mat-flat-button color="primary" (click)="resolve(e)">
+              <mat-icon>task_alt</mat-icon> Résoudre
+            </button>
+          }
+          @if (rejectingId() !== e.id) {
+            <button mat-stroked-button (click)="openReject(e)">
+              <mat-icon>reply</mat-icon> Rejeter
+            </button>
+          }
+        </div>
+      }
+    </mat-card>
+  }
+</div>

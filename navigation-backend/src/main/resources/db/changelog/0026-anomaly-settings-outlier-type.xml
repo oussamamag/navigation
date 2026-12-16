@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+  <!--
+    Correction de schéma : 0025-admin.xml crée anomaly_detection_settings.outlier_sigma en
+    numeric(5,2), alors que l'entité AnomalyDetectionSettings utilise un double (attendu : float(53)).
+    Hibernate en mode ddl-auto=validate refuse alors de démarrer sur toute base neuve.
+    On ne modifie pas une migration déjà appliquée : on ajoute ce changeset.
+  -->
+  <changeSet id="0026-anomaly-settings-outlier-sigma-double" author="navigation">
+    <modifyDataType tableName="anomaly_detection_settings"
+                    columnName="outlier_sigma"
+                    newDataType="double precision"/>
+    <rollback>
+      <modifyDataType tableName="anomaly_detection_settings"
+                      columnName="outlier_sigma"
+                      newDataType="numeric(5,2)"/>
+    </rollback>
+  </changeSet>
+
+</databaseChangeLog>

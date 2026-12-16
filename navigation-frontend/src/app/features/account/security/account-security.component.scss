@@ -1,0 +1,137 @@
+.security-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.security-card {
+  padding: 20px;
+
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 6px;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--navigation-text);
+  }
+
+  .hint {
+    margin: 0 0 16px;
+    font-size: 13px;
+    color: var(--navigation-text-2);
+    line-height: 1.5;
+  }
+
+  form {
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+.full-width {
+  width: 100%;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  font-weight: 600;
+
+  &.status-on {
+    color: var(--navigation-success, #2e7d32);
+  }
+
+  &.status-off {
+    color: var(--navigation-text-2);
+  }
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.qr {
+  display: block;
+  width: 200px;
+  height: 200px;
+  margin: 8px 0 12px;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.manual-entry {
+  margin: 0 0 16px;
+  font-size: 12.5px;
+  color: var(--navigation-text-2);
+
+  code {
+    font-size: 13px;
+    letter-spacing: 0.5px;
+  }
+}
+
+.empty {
+  margin: 0 0 8px;
+  color: var(--navigation-text-2);
+  font-size: 13px;
+}
+
+.session-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.session-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--navigation-border, rgba(0, 0, 0, 0.08));
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.session-icon {
+  color: var(--navigation-text-2);
+}
+
+.session-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.session-device {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--navigation-text);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.badge-current {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--navigation-accent-bg, rgba(25, 118, 210, 0.12));
+  color: var(--navigation-accent, #1976d2);
+}
+
+.session-meta {
+  font-size: 12.5px;
+  color: var(--navigation-text-2);
+}

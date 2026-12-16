@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+  <!--
+    AI conversation trace (Phase 1G). The vector store table itself is created and owned by
+    Spring AI's PGVector store (spring.ai.vectorstore.pgvector.initialize-schema), not here.
+  -->
+
+  <changeSet id="0008-ai-conversations" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE ai_conversations (
+        id         uuid PRIMARY KEY,
+        version    bigint,
+        created_at timestamptz,
+        updated_at timestamptz,
+        created_by varchar(255),
+        updated_by varchar(255),
+        actor      varchar(64)   NOT NULL,
+        question   varchar(2000) NOT NULL,
+        answer     varchar(8000),
+        provider   varchar(32),
+        model      varchar(64)
+      );
+      CREATE TABLE ai_references (
+        id             uuid PRIMARY KEY,
+        version        bigint,
+        created_at     timestamptz,
+        updated_at     timestamptz,
+        created_by     varchar(255),
+        updated_by     varchar(255),
+        conversation_id uuid NOT NULL REFERENCES ai_conversations(id) ON DELETE CASCADE,
+        document_id     uuid,
+        document_title  varchar(200),
+        version_number  integer
+      );
+      CREATE INDEX idx_ai_conv_created ON ai_conversations(created_at DESC);
+    ]]></sql>
+    <rollback>
+      <sql>DROP TABLE ai_references;</sql>
+      <sql>DROP TABLE ai_conversations;</sql>
+    </rollback>
+  </changeSet>
+
+</databaseChangeLog>

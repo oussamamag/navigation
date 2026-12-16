@@ -1,0 +1,102 @@
+# Closes the GitOps auto-update loop (closes the "No automatic image-tag update loop" gap
+# formerly listed in docs/DEPLOYMENT.md's "Open gaps"). After Kaniko pushes the uniquely-tagged
+# backend/frontend images (pipeline-build-and-push.yaml's build-backend/build-frontend), this Task
+# clones the GitOps repo, bumps the target Kustomize overlay's `images[].newTag` to the new tag,
+# commits, and pushes back to the overlay's branch -- so ArgoCD (which watches that repo) actually
+# picks up a new deployable state after a Tekton run, instead of needing a manual
+# `kubectl rollout restart` or a hand-edited tag (see overlays/cloud/kustomization.yaml's own
+# comment on this exact gap, and overlays/minikube's `images:` block, which this Task edits for
+# the webhook-triggered path).
+#
+# As of 2026-11-06 GIT_REPO is this SAME app repo (single-repo GitOps, not a separate
+# navigation-gitops repo) -- which means the commit this Task pushes would normally re-trigger the
+# very same GitHub webhook that started this Pipeline, looping forever. event-listener.yaml's CEL
+# filter excludes pushes authored by "tekton-build-bot" (the committer this Task's commit-and-push
+# step sets below) specifically to break that loop -- don't change this Task's git author without
+# also updating that filter.
+#
+# Credentials: reuses the SAME secret-reference pattern already established for git access in this
+# repo (serviceaccount.yaml's `tekton-build-bot` + the `github-creds` Secret, annotated
+# `tekton.dev/git-0=https://github.com` -- see docs/DEPLOYMENT.md §5) rather than inventing a new
+# mechanism. A TaskRun for this Task must run under a ServiceAccount that references
+# `github-creds` -- `tekton-build-bot` already does, and pipeline-build-and-push.yaml's
+# `taskRunTemplate.serviceAccountName` applies it to every Task in the Pipeline, this one included.
+# Caveat worth flagging explicitly: the `github-creds` PAT was originally scoped read-only
+# (docs/DEPLOYMENT.md §5, "Contents: Read-only is enough" -- that was true when it only needed to
+# clone THIS repo). Pushing a commit needs write access, so whichever PAT backs `github-creds` must
+# have "Contents: Read and write" on this repo (widen the existing token's repository access,
+# or swap in a second token with write scope using the exact same Secret name/shape).
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: update-gitops
+  namespace: tekton-pipelines
+spec:
+  params:
+    - name: GIT_REPO
+      description: HTTPS clone URL of the GitOps repo whose Kustomize overlay should be bumped.
+      type: string
+    - name: IMAGE_TAG
+      description: New tag to set for both images (the git commit SHA that was just built/pushed).
+      type: string
+    - name: GIT_BRANCH
+      description: Branch to commit and push the bump to.
+      type: string
+      default: master
+    - name: OVERLAY_PATH
+      description: >-
+        Path inside the GitOps repo to the directory holding the target kustomization.yaml.
+        GIT_REPO is this same app repo as of 2026-11-06 (single-repo setup), so this is just
+        deploy/overlays/minikube in this repo's own layout.
+      type: string
+      default: deploy/overlays/minikube
+    - name: BACKEND_IMAGE_NAME
+      description: The `images[].name` key identifying the backend image entry in that kustomization.yaml.
+      type: string
+      default: navigation-backend
+    - name: FRONTEND_IMAGE_NAME
+      description: The `images[].name` key identifying the frontend image entry in that kustomization.yaml.
+      type: string
+      default: navigation-frontend
+  workspaces:
+    - name: source
+      description: Scratch space for the GitOps repo clone -- deliberately separate from the app-source workspace (different repo).
+  steps:
+    - name: clone
+      image: alpine/git:2.47.2
+      script: |
+        #!/bin/sh
+        set -eu
+        # Same dotfile-safe clear as task-git-clone.yaml -- a reused PVC-backed workspace must not
+        # trip "destination path already exists and is not an empty directory" on the next run.
+        find "$(workspaces.source.path)" -mindepth 1 -delete
+        git clone --depth 1 --branch "$(params.GIT_BRANCH)" "$(params.GIT_REPO)" "$(workspaces.source.path)"
+
+    - name: bump-image-tag
+      # yq (mikefarah, Go-based) does a structured edit of the images: block instead of a
+      # line-oriented sed/awk substitution -- more robust against reordering or extra keys already
+      # present on that `images[]` entry (newName, etc. -- see overlays/minikube/kustomization.yaml
+      # and overlays/cloud/kustomization.yaml, both of which carry more than just newTag).
+      image: mikefarah/yq:4
+      script: |
+        #!/bin/sh
+        set -eu
+        cd "$(workspaces.source.path)/$(params.OVERLAY_PATH)"
+        yq -i '(.images[] | select(.name == "$(params.BACKEND_IMAGE_NAME)") | .newTag) = "$(params.IMAGE_TAG)"' kustomization.yaml
+        yq -i '(.images[] | select(.name == "$(params.FRONTEND_IMAGE_NAME)") | .newTag) = "$(params.IMAGE_TAG)"' kustomization.yaml
+
+    - name: commit-and-push
+      image: alpine/git:2.47.2
+      script: |
+        #!/bin/sh
+        set -eu
+        cd "$(workspaces.source.path)"
+        git config user.email "tekton-build-bot@navigation.local"
+        git config user.name "tekton-build-bot"
+        if git diff --quiet; then
+          echo "[update-gitops] newTag already $(params.IMAGE_TAG) -- nothing to commit."
+          exit 0
+        fi
+        git add "$(params.OVERLAY_PATH)/kustomization.yaml"
+        git commit -m "ci: bump navigation-backend/frontend to $(params.IMAGE_TAG)"
+        git push origin "HEAD:$(params.GIT_BRANCH)"

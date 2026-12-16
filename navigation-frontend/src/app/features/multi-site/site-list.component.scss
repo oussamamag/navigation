@@ -1,0 +1,139 @@
+.table-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--navigation-border);
+
+  .search {
+    width: 320px;
+    max-width: 60%;
+  }
+  .search mat-icon {
+    color: var(--navigation-text-3);
+    margin-right: 6px;
+  }
+  .count {
+    font-size: 13px;
+    color: var(--navigation-text-2);
+    white-space: nowrap;
+  }
+}
+
+.table-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.sites-table {
+  width: 100%;
+}
+
+.mono {
+  font-family: 'Roboto Mono', ui-monospace, monospace;
+  font-weight: 600;
+  color: var(--navigation-text);
+}
+
+.icao {
+  margin-left: 8px;
+  font-family: 'Roboto Mono', ui-monospace, monospace;
+  font-size: 11px;
+  color: var(--navigation-text-3);
+}
+
+.name {
+  font-weight: 600;
+  color: var(--navigation-text);
+}
+
+.muted {
+  color: var(--navigation-text-2);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+
+  &.total {
+    color: var(--navigation-text-2);
+    background: rgba(148, 160, 184, 0.16);
+  }
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 3px 10px;
+
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  &.on {
+    color: var(--navigation-ok);
+    background: var(--navigation-ok-soft);
+  }
+  &.off {
+    color: var(--navigation-danger);
+    background: var(--navigation-danger-soft);
+  }
+}
+
+.actions-col {
+  width: 56px;
+  text-align: right;
+}
+
+.danger {
+  color: var(--navigation-danger);
+}
+
+.empty {
+  padding: 40px;
+  text-align: center;
+  color: var(--navigation-text-3);
+
+  mat-icon {
+    font-size: 40px;
+    width: 40px;
+    height: 40px;
+  }
+  p {
+    margin: 8px 0 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .toolbar {
+    align-items: stretch;
+
+    .search {
+      width: 100%;
+      max-width: none;
+    }
+    .count {
+      align-self: flex-start;
+    }
+  }
+}

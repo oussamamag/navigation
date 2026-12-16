@@ -1,0 +1,613 @@
+@use '@angular/material' as mat;
+
+// Angular Material 18 (M3) theming — ADR 0002. Azure/blue to match the mockup.
+@include mat.core();
+
+$navigation-theme: mat.define-theme((
+  color: (
+    theme-type: light,
+    primary: mat.$azure-palette,
+    tertiary: mat.$blue-palette,
+  ),
+  density: (
+    scale: 0,
+  ),
+));
+
+$navigation-theme-dark: mat.define-theme((
+  color: (
+    theme-type: dark,
+    primary: mat.$azure-palette,
+    tertiary: mat.$blue-palette,
+  ),
+  density: (
+    scale: 0,
+  ),
+));
+
+html {
+  @include mat.all-component-themes($navigation-theme);
+}
+
+// Explicit dark mode (user toggle) always wins…
+html[data-theme='dark'] {
+  @include mat.all-component-colors($navigation-theme-dark);
+}
+// …and system dark mode applies only when the user hasn't explicitly picked light.
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme='light']):not([data-theme='dark']) {
+    @include mat.all-component-colors($navigation-theme-dark);
+  }
+}
+
+/* ============================================================
+   Design tokens — the single source of truth for surfaces,
+   text, borders and elevation across every page/form/table.
+
+   Read by human-factors intent, not just hex:
+   - Night mode is a warm dark slate, never pure black — matters for glare/halation
+     on prescription lenses and for controllers working in dimmed ops rooms.
+   - Body/label text is never pure white or pure black in either mode — an
+     off-white / deep-navy pair keeps contrast high (WCAG AA+) without the harsh
+     edge that pure extremes create for astigmatism or light sensitivity.
+   - Every accent/semantic hue gets a light-mode AND dark-mode value tuned to the
+     same *perceived* intensity, not the same hex — colors that read calm on white
+     can look washed out or overly neon on a dark ground otherwise.
+   ============================================================ */
+:root {
+  --navigation-bg: #f4f6fa;
+  --navigation-surface: #ffffff;
+  --navigation-surface-alt: #fafbfd;
+  --navigation-border: #e7eaf0;
+  --navigation-border-strong: #d7dce6;
+  --navigation-text: #1b2a41;
+  --navigation-text-2: #5a6a83;
+  /* #94a0b8 (the original value) is 2.6:1 on white — fails WCAG AA (4.5:1) for text.
+     #687690 hits 4.6:1 while staying visibly lighter than --navigation-text-2 (5.5:1). */
+  --navigation-text-3: #687690;
+  --navigation-primary: #2f6fed;
+  --navigation-primary-soft: rgba(47, 111, 237, 0.1);
+  --navigation-navy: #12294a;
+  /* #1f8a4c (the original value) is 4.38:1 on white — just under AA. #1c7a43 clears it (5.4:1). */
+  --navigation-ok: #1c7a43;
+  --navigation-ok-soft: rgba(28, 122, 67, 0.12);
+  --navigation-danger: #c53b3b;
+  --navigation-danger-soft: rgba(197, 59, 59, 0.12);
+  /* #e08a1e (the original value) is 2.68:1 on white — fails badly, incl. for white icons on
+     the solid accent chips. #906211 clears AA on white (5.3:1) and on its own soft tint (4.7:1). */
+  --navigation-warn: #906211;
+  --navigation-warn-soft: rgba(144, 98, 17, 0.14);
+  --navigation-purple: #6b46d6;
+  /* Form-field surface — a soft filled "well" that stands out from cards. */
+  --navigation-field-bg: #eceff5;
+  --navigation-field-bg-hover: #e3e8f0;
+  --navigation-field-bg-focus: #ffffff;
+  --navigation-radius: 12px;
+  --navigation-radius-sm: 8px;
+  --navigation-shadow: 0 1px 3px rgba(16, 32, 60, 0.06), 0 1px 2px rgba(16, 32, 60, 0.04);
+  --navigation-shadow-hover: 0 8px 24px rgba(16, 32, 60, 0.1);
+  --navigation-shadow-btn: 0 1px 2px rgba(47, 111, 237, 0.25);
+  --navigation-focus-ring: 0 0 0 3px rgba(47, 111, 237, 0.35);
+  /* Topbar + status-banner surfaces (kept as tokens so the shell never hardcodes hex). */
+  --navigation-topbar-bg: #ffffff;
+  --navigation-banner-info-bg: #e8f1ff;
+  --navigation-banner-info-text: #1b4f9c;
+  --navigation-banner-ok-bg: #e7f6ec;
+  --navigation-banner-ok-text: #1b7a3d;
+  --navigation-banner-warn-bg: #fff4e5;
+  --navigation-banner-warn-text: #8a5300;
+  --navigation-banner-danger-bg: #fdecec;
+  --navigation-banner-danger-text: #a12727;
+  /* Page rhythm — consumed by the shell so mobile can shrink it in one place. */
+  --navigation-page-pad: 24px;
+  --navigation-gap: 16px;
+}
+
+/* Night mode — warm dark slate (never #000), off-white text (never #fff).
+   Applies when the user explicitly picks "sombre", or on "système" when the OS
+   is in dark mode. Kept as a straight token swap so every component that already
+   consumes var(--navigation-*) adapts automatically. */
+@mixin navigation-dark-tokens {
+  --navigation-bg: #0f1720;
+  --navigation-surface: #17212c;
+  --navigation-surface-alt: #1c2733;
+  --navigation-border: #2a3542;
+  --navigation-border-strong: #3a4756;
+  --navigation-text: #e7ecf3;
+  --navigation-text-2: #a9b6c7;
+  --navigation-text-3: #7c8a9c;
+  --navigation-primary: #6ea8ff;
+  --navigation-primary-soft: rgba(110, 168, 255, 0.16);
+  --navigation-navy: #0a1830;
+  --navigation-ok: #4fbd7c;
+  --navigation-ok-soft: rgba(79, 189, 124, 0.16);
+  --navigation-danger: #e5726f;
+  --navigation-danger-soft: rgba(229, 114, 111, 0.16);
+  --navigation-warn: #e3a54b;
+  --navigation-warn-soft: rgba(227, 165, 75, 0.18);
+  --navigation-purple: #a58aec;
+  --navigation-field-bg: #212d3a;
+  --navigation-field-bg-hover: #283544;
+  --navigation-field-bg-focus: #1c2733;
+  --navigation-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.25);
+  --navigation-shadow-hover: 0 10px 28px rgba(0, 0, 0, 0.45);
+  --navigation-shadow-btn: 0 1px 2px rgba(110, 168, 255, 0.3);
+  --navigation-focus-ring: 0 0 0 3px rgba(110, 168, 255, 0.4);
+  --navigation-topbar-bg: #17212c;
+  --navigation-banner-info-bg: #16283f;
+  --navigation-banner-info-text: #9cc4ff;
+  --navigation-banner-ok-bg: #123222;
+  --navigation-banner-ok-text: #7fdba3;
+  --navigation-banner-warn-bg: #3a2c11;
+  --navigation-banner-warn-text: #f0be76;
+  --navigation-banner-danger-bg: #3a1a1a;
+  --navigation-banner-danger-text: #f5a3a0;
+}
+
+html[data-theme='dark'] {
+  @include navigation-dark-tokens;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme='light']):not([data-theme='dark']) {
+    @include navigation-dark-tokens;
+  }
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  font-family: Roboto, 'Helvetica Neue', sans-serif;
+  background: var(--navigation-bg);
+  color: var(--navigation-text);
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* ============================================================
+   Cards / surfaces
+   ============================================================ */
+.mat-mdc-card {
+  border: 1px solid var(--navigation-border);
+  border-radius: var(--navigation-radius) !important;
+  box-shadow: var(--navigation-shadow) !important;
+}
+
+/* ============================================================
+   Data tables — consistent header, comfortable rows, hover.
+   ============================================================ */
+.mat-mdc-table {
+  background: transparent;
+
+  .mat-mdc-header-row {
+    background: var(--navigation-surface-alt);
+    border-bottom: 1px solid var(--navigation-border);
+  }
+
+  .mat-mdc-header-cell {
+    color: var(--navigation-text-2);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+  }
+
+  .mat-mdc-row {
+    transition: background 0.12s ease;
+  }
+  .mat-mdc-row:hover {
+    background: rgba(47, 111, 237, 0.04);
+  }
+
+  .mat-mdc-cell {
+    color: var(--navigation-text);
+    border-bottom-color: var(--navigation-border);
+  }
+  .mat-mdc-row:last-child .mat-mdc-cell {
+    border-bottom: none;
+  }
+}
+
+/* Sort header arrows a touch calmer */
+.mat-sort-header-arrow {
+  color: var(--navigation-text-3);
+}
+
+/* ============================================================
+   Form fields — one consistent, tactile treatment for every
+   input / select / textarea. Driven through Material 18's MDC
+   design tokens (the supported theming surface) rather than by
+   overriding internal elements, so it stays robust across updates.
+   ============================================================ */
+.mat-mdc-form-field {
+  width: 100%;
+}
+.mat-mdc-dialog-content .mat-mdc-form-field {
+  margin-bottom: 2px;
+}
+
+/* Custom filled-input treatment.
+
+   NOTE: Angular Material injects its own rules for these MDC elements at equal
+   specificity (and its component tokens win at the consuming element), so setting
+   `--mdc-outlined-text-field-*` tokens or plain properties here gets overridden.
+   We therefore style the MDC elements directly with `!important` — the only
+   reliable way to restyle the field surface. The result: a soft filled "well"
+   with NO border at rest (the fill defines the field), that brightens to white
+   with a primary border + glow ring on focus. Distinctly non-standard. */
+.mat-form-field-appearance-outline {
+  /* the filled well */
+  .mat-mdc-text-field-wrapper {
+    background-color: var(--navigation-field-bg) !important;
+    border-radius: var(--navigation-radius-sm);
+    overflow: visible; /* let the focus glow ring escape MDC's clip */
+    transition: background-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  /* borderless at rest; round the border corners to match the 8px fill */
+  .mdc-notched-outline__leading,
+  .mdc-notched-outline__notch,
+  .mdc-notched-outline__trailing {
+    border-color: transparent !important;
+    transition: border-color 0.15s ease;
+  }
+  .mdc-notched-outline__leading {
+    border-radius: var(--navigation-radius-sm) 0 0 var(--navigation-radius-sm) !important;
+    width: var(--navigation-radius-sm) !important;
+  }
+  .mdc-notched-outline__trailing {
+    border-radius: 0 var(--navigation-radius-sm) var(--navigation-radius-sm) 0 !important;
+  }
+  /* label / input / caret colours */
+  --mdc-outlined-text-field-label-text-color: var(--navigation-text-2);
+  --mdc-outlined-text-field-focus-label-text-color: var(--navigation-primary);
+  --mdc-outlined-text-field-input-text-color: var(--navigation-text);
+  --mdc-outlined-text-field-input-text-placeholder-color: var(--navigation-text-3);
+  --mdc-outlined-text-field-caret-color: var(--navigation-primary);
+
+  /* hover: darker well + a subtle border */
+  &:hover:not(.mat-focused) {
+    .mat-mdc-text-field-wrapper {
+      background-color: var(--navigation-field-bg-hover) !important;
+    }
+    .mdc-notched-outline > * {
+      border-color: var(--navigation-border-strong) !important;
+    }
+  }
+
+  /* focus: white well, primary 2px border, soft glow ring */
+  &.mat-focused {
+    .mat-mdc-text-field-wrapper {
+      background-color: var(--navigation-field-bg-focus) !important;
+      box-shadow: 0 0 0 3px var(--navigation-primary-soft);
+    }
+    .mdc-notched-outline__leading,
+    .mdc-notched-outline__notch,
+    .mdc-notched-outline__trailing {
+      border-color: var(--navigation-primary) !important;
+      border-width: 2px !important;
+    }
+  }
+
+  /* invalid: danger border + tint (both resting and focused) */
+  &.mat-form-field-invalid {
+    .mdc-notched-outline > * {
+      border-color: var(--navigation-danger) !important;
+    }
+    &.mat-focused .mat-mdc-text-field-wrapper {
+      box-shadow: 0 0 0 3px var(--navigation-danger-soft);
+    }
+  }
+}
+
+/* Prefix / suffix icons: quiet by default, primary once the field is active. */
+.mat-mdc-form-field-icon-prefix > .mat-icon,
+.mat-mdc-form-field-icon-suffix > .mat-icon {
+  color: var(--navigation-text-3);
+  transition: color 0.15s ease;
+}
+.mat-mdc-form-field.mat-focused .mat-mdc-form-field-icon-prefix > .mat-icon,
+.mat-mdc-form-field.mat-focused .mat-mdc-form-field-icon-suffix > .mat-icon {
+  color: var(--navigation-primary);
+}
+
+/* Subscript (hint / error) colours from tokens. */
+.mat-mdc-form-field-hint {
+  color: var(--navigation-text-3);
+}
+.mat-mdc-form-field-error {
+  color: var(--navigation-danger);
+  font-weight: 500;
+}
+
+/* Select trigger value + dropdown arrow, arrow turns primary on focus. */
+.mat-mdc-select-value-text {
+  color: var(--navigation-text);
+}
+.mat-mdc-select-placeholder {
+  color: var(--navigation-text-3);
+}
+.mat-mdc-select-arrow {
+  color: var(--navigation-text-3);
+}
+.mat-mdc-form-field.mat-focused .mat-mdc-select-arrow {
+  color: var(--navigation-primary);
+}
+
+/* Textarea: comfortable minimum, vertical resize only. */
+.mat-mdc-form-field textarea.mat-mdc-input-element {
+  resize: vertical;
+  min-height: 44px;
+}
+
+/* Disabled field reads as clearly inactive. */
+.mat-mdc-form-field.mat-form-field-disabled {
+  opacity: 0.65;
+}
+
+/* ============================================================
+   Select / autocomplete option panels — rounded, elevated,
+   with a tokenised hover and selection state.
+   ============================================================ */
+.mat-mdc-select-panel,
+.mat-mdc-autocomplete-panel {
+  border-radius: var(--navigation-radius-sm) !important;
+  border: 1px solid var(--navigation-border);
+  box-shadow: var(--navigation-shadow-hover) !important;
+  padding: 4px !important;
+}
+.mat-mdc-option {
+  border-radius: 6px;
+  min-height: 40px !important;
+  font-size: 14px;
+}
+.mat-mdc-option:hover:not(.mdc-list-item--disabled),
+.mat-mdc-option.mat-mdc-option-active {
+  background: var(--navigation-primary-soft) !important;
+}
+.mat-mdc-option.mdc-list-item--selected:not(.mat-mdc-option-multiple) {
+  background: var(--navigation-primary-soft) !important;
+}
+.mat-mdc-option.mdc-list-item--selected .mdc-list-item__primary-text {
+  color: var(--navigation-primary);
+  font-weight: 600;
+}
+
+/* ============================================================
+   Dialogs — structured header / scrollable body / anchored footer,
+   and never wider than the viewport on small screens.
+   ============================================================ */
+.mat-mdc-dialog-container .mdc-dialog__surface {
+  border-radius: var(--navigation-radius) !important;
+  box-shadow: 0 24px 60px rgba(16, 32, 60, 0.22) !important;
+}
+.cdk-overlay-pane.mat-mdc-dialog-panel {
+  max-width: min(96vw, 720px) !important;
+}
+.mat-mdc-dialog-container .mat-mdc-dialog-title {
+  color: var(--navigation-text);
+  font-weight: 600;
+  padding: 20px 24px 12px !important;
+  border-bottom: 1px solid var(--navigation-border);
+  margin-bottom: 0 !important;
+}
+.mat-mdc-dialog-container .mat-mdc-dialog-title::before {
+  height: 0 !important; /* kill MDC's baseline spacer that pushes the title down */
+}
+.mat-mdc-dialog-container .mat-mdc-dialog-content {
+  padding: 20px 24px !important;
+  color: var(--navigation-text);
+  max-height: 72vh;
+}
+.mat-mdc-dialog-container .mat-mdc-dialog-actions {
+  padding: 12px 24px !important;
+  border-top: 1px solid var(--navigation-border);
+  gap: 8px;
+}
+
+/* ============================================================
+   Buttons — presence for primary actions, tactile hover, clear focus.
+   ============================================================ */
+.mat-mdc-unelevated-button,
+.mat-mdc-raised-button,
+.mat-mdc-stroked-button,
+.mat-mdc-outlined-button {
+  border-radius: 10px !important;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  height: 40px;
+  transition: transform 0.12s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+.mat-mdc-unelevated-button:not(:disabled):hover,
+.mat-mdc-raised-button:not(:disabled):hover {
+  transform: translateY(-1px);
+  box-shadow: var(--navigation-shadow-hover) !important;
+}
+.mat-mdc-unelevated-button:not(:disabled):active,
+.mat-mdc-raised-button:not(:disabled):active {
+  transform: translateY(0);
+}
+.mat-mdc-stroked-button,
+.mat-mdc-outlined-button {
+  --mdc-outlined-button-outline-color: var(--navigation-border-strong);
+}
+.mat-mdc-stroked-button:not(:disabled):hover,
+.mat-mdc-outlined-button:not(:disabled):hover {
+  background: var(--navigation-primary-soft);
+  --mdc-outlined-button-outline-color: var(--navigation-primary);
+}
+.mat-mdc-button > .mat-icon,
+.mat-mdc-unelevated-button > .mat-icon,
+.mat-mdc-raised-button > .mat-icon,
+.mat-mdc-stroked-button > .mat-icon,
+.mat-mdc-outlined-button > .mat-icon {
+  margin-right: 6px;
+}
+
+/* ============================================================
+   Snackbar
+   ============================================================ */
+.mat-mdc-snack-bar-container .mdc-snackbar__surface {
+  border-radius: 10px !important;
+}
+
+/* ============================================================
+   Chips — compact, quiet by default
+   ============================================================ */
+.mat-mdc-chip {
+  --mdc-chip-container-height: 24px;
+  font-size: 11px !important;
+  font-weight: 600;
+}
+
+/* ============================================================
+   Thin, unobtrusive scrollbars
+   ============================================================ */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #c4ccda transparent;
+}
+*::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+*::-webkit-scrollbar-thumb {
+  background: #c4ccda;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: #aab4c6;
+  background-clip: padding-box;
+}
+
+/* ============================================================
+   Paginator — quieter chrome, aligned with table
+   ============================================================ */
+.mat-mdc-paginator {
+  background: var(--navigation-surface-alt);
+  border-top: 1px solid var(--navigation-border);
+  color: var(--navigation-text-2);
+  font-size: 12px;
+}
+
+/* ============================================================
+   Accessibility — a single, consistent keyboard focus ring.
+   Mouse users never see it (:focus-visible); keyboard users always do.
+   ============================================================ */
+.mat-mdc-button-base:focus-visible,
+a.mat-mdc-list-item:focus-visible,
+.mat-mdc-row.clickable:focus-visible,
+[tabindex]:focus-visible {
+  outline: none;
+  box-shadow: var(--navigation-focus-ring);
+  border-radius: 8px;
+}
+
+/* ============================================================
+   Reusable primitives — shared page furniture so every feature
+   renders empty states, toolbars and metadata the same way.
+   These are global (unencapsulated) class names any feature can use.
+   ============================================================ */
+
+/* Empty / no-data state */
+.navigation-empty {
+  padding: 48px 24px;
+  text-align: center;
+  color: var(--navigation-text-3);
+
+  mat-icon,
+  .mat-icon {
+    font-size: 46px;
+    width: 46px;
+    height: 46px;
+    opacity: 0.7;
+  }
+  p {
+    margin: 10px 0 0;
+    font-size: 14px;
+  }
+}
+
+/* Filter / search toolbar above a table — wraps instead of overflowing */
+.navigation-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--navigation-border);
+}
+
+/* Horizontal-scroll wrapper for wide tables on small screens */
+.navigation-table-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Soft status pills (paired with an icon/label, never colour-alone) */
+.navigation-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+.navigation-pill.ok { color: var(--navigation-ok); background: var(--navigation-ok-soft); }
+.navigation-pill.warn { color: var(--navigation-warn); background: var(--navigation-warn-soft); }
+.navigation-pill.danger { color: var(--navigation-danger); background: var(--navigation-danger-soft); }
+.navigation-pill.info { color: var(--navigation-primary); background: var(--navigation-primary-soft); }
+
+/* ============================================================
+   Responsive — the app is comfortable from phone to desktop.
+   Breakpoints: 900px (tablet), 600px (phone).
+   ============================================================ */
+@media (max-width: 900px) {
+  :root {
+    --navigation-page-pad: 16px;
+    --navigation-gap: 12px;
+  }
+}
+
+@media (max-width: 600px) {
+  :root {
+    --navigation-page-pad: 12px;
+  }
+  /* Dialogs go near-fullscreen and their footer buttons stretch to thumb size */
+  .cdk-overlay-pane.mat-mdc-dialog-panel {
+    max-width: 100vw !important;
+    width: 100vw;
+  }
+  .mat-mdc-dialog-container .mat-mdc-dialog-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .mat-mdc-dialog-container .mat-mdc-dialog-actions .mat-mdc-button-base {
+    width: 100%;
+  }
+  /* Any flex form-row collapses to a single column inside dialogs */
+  .mat-mdc-dialog-content .row {
+    flex-direction: column !important;
+    gap: 4px !important;
+  }
+  /* Page-header actions wrap under the title and fill the width */
+  .page-header {
+    flex-direction: column;
+    align-items: stretch !important;
+  }
+}
+
+/* ============================================================
+   Motion — respect users who ask for less of it
+   ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}

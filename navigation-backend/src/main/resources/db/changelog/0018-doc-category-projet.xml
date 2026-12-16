@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+  <!-- New GED category for Navigation's own project/technical documentation (spec, planning, ADRs),
+       as opposed to the operational AIS/aviation categories seeded in 0005. -->
+  <changeSet id="0018-seed-category-projet" author="navigation">
+    <sql><![CDATA[
+      INSERT INTO document_categories (id, version, created_at, created_by, code, name) VALUES
+        (gen_random_uuid(), 0, now(), 'system', 'PROJET', 'Documentation projet');
+    ]]></sql>
+    <rollback>
+      <sql>DELETE FROM document_categories WHERE code = 'PROJET';</sql>
+    </rollback>
+  </changeSet>
+
+</databaseChangeLog>

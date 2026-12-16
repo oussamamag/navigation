@@ -1,0 +1,78 @@
+# Pipeline de build et publication pour le cluster kubeadm.
+# Dernière étape update-gitops : après les DEUX builds réussies, le tag des images est écrit dans le
+# dépôt navigation-gitops (overlays/dev), et ArgoCD déploie. Un échec de test ou de build arrête donc
+# le pipeline avant toute mise à jour du déploiement.
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: navigation-build-and-push
+  namespace: tekton-pipelines
+spec:
+  params:
+    - name: git-url
+      type: string
+    - name: git-revision
+      type: string
+      default: master
+    - name: backend-image
+      type: string
+    - name: frontend-image
+      type: string
+    - name: image-tag
+      type: string
+      description: Tag des images (SHA du commit), écrit dans le dépôt GitOps par update-gitops.
+  workspaces:
+    - name: source
+    - name: gitops
+  tasks:
+    - name: clone
+      taskRef: { name: git-clone }
+      params:
+        - name: url
+          value: $(params.git-url)
+        - name: revision
+          value: $(params.git-revision)
+      workspaces:
+        - { name: output, workspace: source }
+    - name: run-frontend-checks
+      taskRef: { name: frontend-checks }
+      runAfter: ["clone"]
+      workspaces:
+        - { name: source, workspace: source }
+    - name: build-backend
+      taskRef: { name: kaniko-build }
+      runAfter: ["clone"]
+      params:
+        - { name: IMAGE, value: $(params.backend-image) }
+        - { name: DOCKERFILE, value: Dockerfile.ci }
+        - { name: CONTEXT, value: navigation-backend }
+      workspaces:
+        - { name: source, workspace: source }
+    - name: build-frontend
+      taskRef: { name: kaniko-build }
+      runAfter: ["run-frontend-checks"]
+      params:
+        - { name: IMAGE, value: $(params.frontend-image) }
+        - { name: DOCKERFILE, value: Dockerfile }
+        - { name: CONTEXT, value: navigation-frontend }
+      workspaces:
+        - { name: source, workspace: source }
+    # Scan Trivy de chaque image publiée : une faille CRITIQUE corrigeable bloque update-gitops,
+    # donc ArgoCD ne déploie rien.
+    - name: scan-backend
+      taskRef: { name: trivy-scan }
+      runAfter: ["build-backend"]
+      params:
+        - { name: IMAGE, value: $(params.backend-image) }
+    - name: scan-frontend
+      taskRef: { name: trivy-scan }
+      runAfter: ["build-frontend"]
+      params:
+        - { name: IMAGE, value: $(params.frontend-image) }
+    - name: update-gitops
+      taskRef: { name: update-gitops }
+      runAfter: ["scan-backend", "scan-frontend"]
+      params:
+        - { name: IMAGE_TAG, value: $(params.image-tag) }
+      workspaces:
+        - { name: gitops, workspace: gitops }

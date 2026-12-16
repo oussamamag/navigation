@@ -1,0 +1,35 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Overrides base/kustomization.yaml's `namespace: navigation` for every resource that flows
+# through this overlay's build, including renaming the Namespace resource itself
+# (base/namespace.yaml) from "navigation" to "navigation-dev" -- Kustomize's namespace transformer
+# does both. Dev/minikube uses "navigation-dev" per the cahier des charges; the cloud overlay keeps
+# "navigation" (its own kustomization.yaml re-asserts that explicitly) since that's the namespace
+# the real Azure deployment history already refers to. Base stays generic/untouched on purpose.
+namespace: navigation-dev
+
+resources:
+  - ../../base
+
+# Tekton's own path tags with the real commit SHA too (trigger-template.yaml) via the in-cluster
+# registry (127.0.0.1:5000/...). This redeploy used the documented no-Tekton fallback instead
+# (docker build + minikube image load, bare image names, no registry) -- still tagged with the
+# real commit SHA rather than :latest, so this is a genuine, traceable redeploy of everything
+# built this session (migrations 0019-0033), not a placeholder.
+images:
+  - name: navigation-backend
+    newTag: 456bb52
+  - name: navigation-frontend
+    newTag: 456bb52
+
+# Développement local uniquement : active les comptes de démonstration et le jeu de données.
+# Ce patch n'existe pas dans l'overlay cloud, où la valeur reste à false.
+patches:
+  - target:
+      kind: ConfigMap
+      name: backend-config
+    patch: |-
+      - op: add
+        path: /data/NAVIGATION_SEED_ENABLED
+        value: "true"

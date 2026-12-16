@@ -1,0 +1,72 @@
+# Automated daily backup of the Navigation PostgreSQL database (SPEC §10 — "sauvegarde et
+# restauration"). Runs pg_dump against the in-cluster "postgres" Service into a dedicated PVC,
+# keeping a rotation of the most recent backups — see infra/scripts/backup-postgres.sh for the
+# equivalent script used locally / for manual runs, and infra/scripts/restore-postgres.sh to
+# restore a dump (download it from the PVC with `kubectl cp` first).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-backup-data
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgres-backup
+spec:
+  schedule: "0 2 * * *" # every day at 02:00
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: pg-dump
+              image: pgvector/pgvector:pg16 # same image as postgres.yaml — ships pg_dump/pg_restore
+              env:
+                - name: PGHOST
+                  value: "postgres"
+                - name: PGPORT
+                  value: "5432"
+                - name: PGUSER
+                  value: "navigation"
+                - name: PGDATABASE
+                  value: "navigation"
+                - name: KEEP
+                  value: "7"
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: postgres-secret
+                      key: POSTGRES_PASSWORD
+              volumeMounts:
+                - name: backup-data
+                  mountPath: /backups
+              command:
+                - sh
+                - -c
+                - |
+                  set -eu
+                  timestamp=$(date -u +"%Y%m%dT%H%M%SZ")
+                  outfile="/backups/navigation-${timestamp}.dump"
+                  echo "[backup] Dumping ${PGDATABASE}@${PGHOST}:${PGPORT} -> ${outfile}"
+                  pg_dump -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE" -F c -f "$outfile"
+                  echo "[backup] Done ($(du -h "$outfile" | cut -f1))."
+                  count=$(ls -1 /backups/navigation-*.dump 2>/dev/null | wc -l)
+                  if [ "$count" -gt "$KEEP" ]; then
+                    to_delete=$((count - KEEP))
+                    echo "[backup] Rotating: removing $to_delete old backup(s), keeping the $KEEP most recent."
+                    ls -1t /backups/navigation-*.dump | tail -n "$to_delete" | xargs rm -f
+                  fi
+          volumes:
+            - name: backup-data
+              persistentVolumeClaim:
+                claimName: postgres-backup-data

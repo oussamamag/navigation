@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+  <!--
+    Enable base PostgreSQL extensions. pgcrypto ships with stock Postgres (contrib).
+    The `vector` (pgvector) extension is NOT created here: it is only needed by the AI/RAG
+    module (Phase 1G), and stock local Postgres installs may not have it. It is added by the
+    AI module's own changeset. The Docker DB image (pgvector/pgvector) already provides it.
+  -->
+  <changeSet id="0001-extensions" author="navigation">
+    <sql>CREATE EXTENSION IF NOT EXISTS pgcrypto;</sql>
+    <rollback>
+      <sql>DROP EXTENSION IF EXISTS pgcrypto;</sql>
+    </rollback>
+  </changeSet>
+
+  <!-- Minimal marker table so the baseline is verifiable end-to-end. -->
+  <changeSet id="0001-app-info" author="navigation">
+    <createTable tableName="app_info">
+      <column name="key" type="varchar(64)">
+        <constraints primaryKey="true" nullable="false"/>
+      </column>
+      <column name="value" type="varchar(255)"/>
+    </createTable>
+    <insert tableName="app_info">
+      <column name="key" value="schema_version"/>
+      <column name="value" value="0001-baseline"/>
+    </insert>
+  </changeSet>
+
+</databaseChangeLog>

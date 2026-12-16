@@ -1,0 +1,28 @@
+# Shared workspace: git-clone writes the source here, the Kaniko build Tasks read it from here.
+# One PVC reused by every PipelineRun (ReadWriteOnce is fine -- the pipeline's Tasks run
+# sequentially/on the same node under minikube's single-node setup).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: navigation-source
+  namespace: tekton-pipelines
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
+---
+# Separate scratch PVC for task-update-gitops.yaml's own branch-based clone of the GitOps repo --
+# kept apart from navigation-source above because that workspace is checked out at a detached
+# commit SHA (what Kaniko builds from), not something update-gitops could push a commit from, even
+# though both PVCs clone the same repo as of 2026-11-06 (single-repo GitOps).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: navigation-gitops-source
+  namespace: tekton-pipelines
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 256Mi

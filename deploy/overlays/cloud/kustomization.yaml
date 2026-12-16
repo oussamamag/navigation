@@ -1,0 +1,49 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Explicit here too (base/kustomization.yaml already sets this) because base's namespace
+# transformer only covers resources that flow through base's OWN build -- minio.yaml, added as a
+# sibling resource at this level, would otherwise land in the default namespace (hit for real on
+# the Azure cluster 2026-11-03: minio pod landed in `default`, couldn't find minio-secret which
+# correctly lives in `navigation`, CreateContainerConfigError). Re-stamping already-namespaced
+# base resources with the same value is a no-op.
+namespace: navigation
+
+resources:
+  - ../../base
+  - minio.yaml
+
+# Real images actually used for the Azure deployment (verified 2026-11-03 — also what the Trivy
+# scan in docs/DEPLOYMENT.md §7ter ran against). Backend tag is dated rather than `:latest`
+# because `imagePullPolicy: IfNotPresent` means a bare `:latest` re-push doesn't get re-pulled by
+# nodes that already have it cached -- hit for real when rolling out the MinIO code (had to tag
+# and push :2026-11-03 to force a genuine pull). Bump this tag on every real backend image update
+# until the Tekton pipeline's image-tag-update loop exists (see "Open gaps" in docs/DEPLOYMENT.md).
+images:
+  - name: navigation-backend
+    newName: khouloud01/navigation-backend
+    newTag: "2026-11-03"
+  - name: navigation-frontend
+    newName: khouloud01/navigation-frontend
+    newTag: latest
+
+replicas:
+  # Frontend is stateless -- safe to scale freely.
+  - name: frontend
+    count: 2
+  # Was stuck at 1 while document storage was the local filesystem PVC (pods on different nodes
+  # can't share uploads). Unblocked 2026-11-03: storage.yaml switches the backend to MinIO
+  # (MinioDocumentStorage, tested — see docs/DEPLOYMENT.md), so uploads are no longer tied to a
+  # single pod's disk.
+  - name: backend
+    count: 2
+
+patches:
+  - path: resources.yaml
+  - path: ingress.yaml
+  - path: secret-removal.yaml
+  - path: storage.yaml
+
+# This overlay intentionally does NOT patch backend-secret / postgres-secret with real values --
+# see README.md for how secrets should actually be supplied (Sealed Secrets / External Secrets
+# Operator / your cloud's KMS), never committed here.

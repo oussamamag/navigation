@@ -1,0 +1,40 @@
+<h2 mat-dialog-title>{{ isEdit ? 'Modifier la certification' : 'Ajouter une certification' }}</h2>
+
+<mat-dialog-content>
+  <form [formGroup]="form" class="cert-form">
+    <mat-form-field appearance="outline">
+      <mat-label>Type</mat-label>
+      <mat-select formControlName="typeCode">
+        @for (t of data.types; track t.code) {
+          <mat-option [value]="t.code">{{ t.name }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Référence</mat-label>
+      <input matInput formControlName="reference" />
+    </mat-form-field>
+
+    <div class="row">
+      <mat-form-field appearance="outline">
+        <mat-label>Date de délivrance</mat-label>
+        <input matInput type="date" formControlName="issueDate" />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Date d’expiration</mat-label>
+        <input matInput type="date" formControlName="expiryDate" />
+      </mat-form-field>
+    </div>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Notes</mat-label>
+      <textarea matInput rows="2" formControlName="notes"></textarea>
+    </mat-form-field>
+  </form>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button mat-dialog-close>Annuler</button>
+  <button mat-flat-button color="primary" (click)="save()">Enregistrer</button>
+</mat-dialog-actions>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+  <!--
+    SPEC §8.8 — report drafting, statistics narrative insight, document-category classification
+    suggestion, and a broader multi-document synthesis mode all reuse ai_conversations for
+    traceability (SPEC §6.2 rule 4) rather than adding new tables. Two additions are needed on
+    that shared table:
+      - kind: distinguishes the AI feature that produced the row (existing rows are the RAG
+        "ask" assistant, so they default to ASK).
+      - context: the exact grounding data handed to the LLM (apron log entries, aggregated
+        statistics, document excerpt…) — kept verbatim and separately from the human-facing
+        "question" label so an auditor can check the answer against what it was actually given,
+        without being bound by question's 2000-char limit.
+  -->
+
+  <changeSet id="0030-ai-conversations-kind-context" author="navigation">
+    <sql><![CDATA[
+      ALTER TABLE ai_conversations ADD COLUMN kind varchar(40) NOT NULL DEFAULT 'ASK';
+      ALTER TABLE ai_conversations ADD COLUMN context text;
+    ]]></sql>
+    <rollback>
+      <sql>ALTER TABLE ai_conversations DROP COLUMN context;</sql>
+      <sql>ALTER TABLE ai_conversations DROP COLUMN kind;</sql>
+    </rollback>
+  </changeSet>
+
+</databaseChangeLog>

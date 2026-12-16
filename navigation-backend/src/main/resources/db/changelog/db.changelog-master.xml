@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+  <!-- Master changelog. Each module adds its own file below, in order. -->
+  <include file="db/changelog/0001-baseline.xml"/>
+  <include file="db/changelog/0002-identity.xml"/>
+  <include file="db/changelog/0003-identity-seed.xml"/>
+  <include file="db/changelog/0004-agents.xml"/>
+  <include file="db/changelog/0005-documents.xml"/>
+  <include file="db/changelog/0006-chat.xml"/>
+  <include file="db/changelog/0007-audit.xml"/>
+  <include file="db/changelog/0008-ai.xml"/>
+  <include file="db/changelog/0009-flights.xml"/>
+  <include file="db/changelog/0010-statistics.xml"/>
+  <include file="db/changelog/0011-apron.xml"/>
+  <include file="db/changelog/0012-alerts.xml"/>
+  <include file="db/changelog/0013-ais.xml"/>
+  <include file="db/changelog/0014-doc-validation.xml"/>
+  <include file="db/changelog/0015-predictions.xml"/>
+  <include file="db/changelog/0016-anomalies.xml"/>
+  <include file="db/changelog/0017-sites.xml"/>
+  <include file="db/changelog/0018-doc-category-projet.xml"/>
+  <include file="db/changelog/0019-login-lockout.xml"/>
+  <include file="db/changelog/0020-agent-grade.xml"/>
+  <include file="db/changelog/0021-medical-visits.xml"/>
+  <include file="db/changelog/0022-trainings.xml"/>
+  <include file="db/changelog/0023-certification-renewals.xml"/>
+  <include file="db/changelog/0024-certification-attachment.xml"/>
+  <include file="db/changelog/0025-admin.xml"/>
+  <include file="db/changelog/0026-anomaly-settings-outlier-type.xml"/>
+  <include file="db/changelog/0027-mfa-and-sessions.xml"/>
+  <include file="db/changelog/0028-document-archival-and-retention.xml"/>
+  <include file="db/changelog/0029-apron-coordination.xml"/>
+  <include file="db/changelog/0030-ai-generation.xml"/>
+  <include file="db/changelog/0031-audit-changes.xml"/>
+  <include file="db/changelog/0033-webhook-settings.xml"/>
+  <include file="db/changelog/0034-spring-batch-job-repository.xml"/>
+  <include file="db/changelog/0035-ai-conversation-thread.xml"/>
+
+</databaseChangeLog>

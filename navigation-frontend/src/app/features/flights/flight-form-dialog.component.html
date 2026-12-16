@@ -1,0 +1,89 @@
+<h2 mat-dialog-title>{{ isCreate ? 'Nouveau vol' : 'Modifier le vol' }}</h2>
+
+<mat-dialog-content>
+  <form [formGroup]="form" class="flight-form">
+    <div class="row">
+      <mat-form-field appearance="outline">
+        <mat-label>N° de vol</mat-label>
+        <input matInput formControlName="flightNumber" />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Compagnie</mat-label>
+        <mat-select formControlName="airlineCode">
+          @for (a of data.airlines; track a.code) {
+            <mat-option [value]="a.code">{{ a.code }} — {{ a.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Type d'appareil</mat-label>
+        <mat-select formControlName="aircraftTypeCode">
+          @for (t of data.aircraftTypes; track t.code) {
+            <mat-option [value]="t.code">{{ t.code }} — {{ t.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </div>
+
+    <div class="row">
+      <mat-form-field appearance="outline">
+        <mat-label>Provenance</mat-label>
+        <mat-select formControlName="originCode">
+          @for (a of data.airports; track a.code) {
+            <mat-option [value]="a.code">{{ a.code }} — {{ a.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Destination</mat-label>
+        <mat-select formControlName="destinationCode">
+          @for (a of data.airports; track a.code) {
+            <mat-option [value]="a.code">{{ a.code }} — {{ a.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Piste</mat-label>
+        <input matInput formControlName="runway" />
+      </mat-form-field>
+    </div>
+
+    <div class="row">
+      <mat-form-field appearance="outline">
+        <mat-label>Départ prévu (UTC)</mat-label>
+        <input matInput type="datetime-local" formControlName="scheduledDeparture" />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Arrivée prévue (UTC)</mat-label>
+        <input matInput type="datetime-local" formControlName="scheduledArrival" />
+      </mat-form-field>
+    </div>
+
+    <div class="row">
+      <mat-form-field appearance="outline">
+        <mat-label>Départ réel (UTC)</mat-label>
+        <input matInput type="datetime-local" formControlName="actualDeparture" />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Arrivée réelle (UTC)</mat-label>
+        <input matInput type="datetime-local" formControlName="actualArrival" />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Statut</mat-label>
+        <mat-select formControlName="status">
+          @for (s of statuses; track s) { <mat-option [value]="s">{{ s }}</mat-option> }
+        </mat-select>
+      </mat-form-field>
+    </div>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Remarques</mat-label>
+      <textarea matInput rows="2" formControlName="remarks"></textarea>
+    </mat-form-field>
+  </form>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button mat-dialog-close>Annuler</button>
+  <button mat-flat-button color="primary" (click)="save()">Enregistrer</button>
+</mat-dialog-actions>

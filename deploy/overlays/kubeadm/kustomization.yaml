@@ -1,0 +1,67 @@
+# OBSOLÈTE après la migration (infra/scripts/migration-navigation-dev.sh) : le déploiement kubeadm est
+# désormais décrit par le dépôt navigation-gitops (overlays/dev, namespace navigation-dev).
+# Conservé pour l'historique et un éventuel retour arrière.
+# Overlay pour le cluster kubeadm (cahier DevOps), distinct de l'overlay minikube.
+#
+# Cœur actif : PostgreSQL, backend, frontend, ingress, sauvegarde.
+# Ollama, Prometheus et Grafana sont présents mais à 0 réplica : la VM a 5 Go de RAM.
+# On les ajoute ensuite si la mémoire mesurée le permet (voir README.md).
+#
+# Différences avec overlays/minikube :
+# - images publiques Docker Hub (pas de registre interne : il n'existe pas sur kubeadm) ;
+# - namespace « navigation » (celui de la documentation) ;
+# - comptes de démonstration activés (NAVIGATION_SEED_ENABLED) : environnement de travail, pas de production.
+#
+# ATTENTION : les tags ci-dessous doivent correspondre à des images construites depuis le code
+# actuel. Tant que ce n'est pas le cas, l'application déployée sera plus ancienne que le dépôt.
+namespace: navigation
+
+resources:
+  - ../../base
+
+images:
+  - name: navigation-backend
+    newName: khouloud01/navigation-backend
+    newTag: ef3c8bd
+  - name: navigation-frontend
+    newName: khouloud01/navigation-frontend
+    newTag: ef3c8bd
+  # Images tierces figées par digest : celles qui tournaient sur le cluster le 11/11/2026.
+  # Un tag mobile (latest, pg16) peut changer au prochain téléchargement sans aucun changement dans Git.
+  # Ollama n'est pas figé : il est à 0 réplica (à figer le jour où il est activé).
+  - name: grafana/grafana
+    digest: sha256:0615ec4fbd4072004b7d86b46ded63013a74b7d6eb1119273dd89e8fa25c13cf # Grafana 13.3.1
+  - name: prom/prometheus
+    digest: sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06 # Prometheus 3.16.0
+  - name: pgvector/pgvector
+    digest: sha256:0dd3149a06e4579a0d70d8fef9945636cd514005e7237deb27f9b67886f8dc4f # PostgreSQL 16.15 + pgvector
+
+# Ollama : 0 réplica (trop gourmand pour la mémoire disponible). Prometheus et Grafana : 1 réplica.
+# Pour les activer plus tard, mettre count: 1 (voir README.md).
+replicas:
+  - name: ollama
+    count: 0
+  - name: prometheus
+    count: 1
+  - name: grafana
+    count: 1
+
+patches:
+  - target:
+      kind: ConfigMap
+      name: backend-config
+    patch: |-
+      - op: add
+        path: /data/NAVIGATION_SEED_ENABLED
+        value: "true"
+  # Ollama est à 0 réplica : son PVC reste Pending (local-path = WaitForFirstConsumer). Cette annotation
+  # indique à la règle de santé ArgoCD (infra/argocd/kubeadm/argocd-cm-pvc-health.yaml) que c'est attendu.
+  # À retirer en activant Ollama.
+  - target:
+      kind: PersistentVolumeClaim
+      name: ollama-data
+    patch: |-
+      - op: add
+        path: /metadata/annotations
+        value:
+          navigation/pending-ok: "true"

@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+  <!--
+    Administration module (SPEC §3.11 / cahier des charges §9.3):
+      1) reference-data categories -> admin CRUD on the existing document_categories /
+         certification_types tables (adds a soft "active" flag; no new entity for these, the data
+         was already DB-backed, just never admin-editable from the UI)
+      2) alert threshold settings -> new single-row alert_settings table (defaults match the
+         navigation.certifications/ais/medical-visits.*-warning-days YAML values used until now)
+      3) statistical anomaly-detection threshold settings -> new single-row
+         anomaly_detection_settings table (defaults match navigation.anomalies.* YAML values)
+      4) document types -> see AdminReferenceDataController javadoc: AisType is a fixed Java enum
+         entangled in AIS alert/search logic, deliberately NOT made DB-editable here (see report).
+  -->
+
+  <changeSet id="0025-category-active-flag" author="navigation">
+    <sql><![CDATA[
+      ALTER TABLE document_categories ADD COLUMN active boolean NOT NULL DEFAULT true;
+      ALTER TABLE certification_types ADD COLUMN active boolean NOT NULL DEFAULT true;
+    ]]></sql>
+    <rollback>
+      <sql>ALTER TABLE document_categories DROP COLUMN active;</sql>
+      <sql>ALTER TABLE certification_types DROP COLUMN active;</sql>
+    </rollback>
+  </changeSet>
+
+  <changeSet id="0025-alert-settings" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE alert_settings (
+        id                                 uuid PRIMARY KEY,
+        version                            bigint,
+        created_at                         timestamptz,
+        updated_at                         timestamptz,
+        created_by                         varchar(255),
+        updated_by                         varchar(255),
+        certifications_expiry_warning_days integer NOT NULL,
+        ais_expiry_warning_days            integer NOT NULL,
+        medical_visit_due_warning_days     integer NOT NULL
+      );
+
+      -- Single configurable row, seeded with the defaults that were hardcoded in application.yml
+      -- (navigation.certifications.expiry-warning-days / navigation.ais.expiry-warning-days /
+      -- navigation.medical-visits.due-warning-days). AlertGenerator now reads from this row,
+      -- falling back to the YAML @Value defaults only if the row is ever missing.
+      INSERT INTO alert_settings (
+        id, version, created_at, created_by,
+        certifications_expiry_warning_days, ais_expiry_warning_days, medical_visit_due_warning_days
+      ) VALUES (
+        gen_random_uuid(), 0, now(), 'system', 30, 30, 30
+      );
+    ]]></sql>
+    <rollback><sql>DROP TABLE alert_settings;</sql></rollback>
+  </changeSet>
+
+  <changeSet id="0025-anomaly-detection-settings" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE anomaly_detection_settings (
+        id                 uuid PRIMARY KEY,
+        version            bigint,
+        created_at         timestamptz,
+        updated_at         timestamptz,
+        created_by         varchar(255),
+        updated_by         varchar(255),
+        lookback_days      integer NOT NULL,
+        outlier_sigma      numeric(5,2) NOT NULL,
+        min_delay_minutes  integer NOT NULL
+      );
+
+      -- Single configurable row, seeded with the defaults hardcoded under
+      -- navigation.anomalies.* in application.yml. AnomalyDetector now reads from this row,
+      -- falling back to the YAML @Value defaults only if the row is ever missing.
+      INSERT INTO anomaly_detection_settings (
+        id, version, created_at, created_by, lookback_days, outlier_sigma, min_delay_minutes
+      ) VALUES (
+        gen_random_uuid(), 0, now(), 'system', 30, 3.0, 60
+      );
+    ]]></sql>
+    <rollback><sql>DROP TABLE anomaly_detection_settings;</sql></rollback>
+  </changeSet>
+
+  <changeSet id="0025-seed-admin-permissions" author="navigation">
+    <sql><![CDATA[
+      INSERT INTO permissions (id, version, created_at, created_by, code, description) VALUES
+        (gen_random_uuid(), 0, now(), 'system', 'ADMIN:READ',   'Read administration settings and reference data'),
+        (gen_random_uuid(), 0, now(), 'system', 'ADMIN:CREATE', 'Create reference-data entries'),
+        (gen_random_uuid(), 0, now(), 'system', 'ADMIN:UPDATE', 'Update administration settings and reference data');
+
+      -- ADMIN already holds the global '*' wildcard (0003-seed-role-permissions), which alone
+      -- satisfies hasPermission('ADMIN', ...). These explicit grants keep the permission catalog
+      -- self-documenting/discoverable and leave room to later grant a narrower role ADMIN:READ
+      -- without a code change.
+      INSERT INTO role_permissions (role_id, permission_id)
+        SELECT r.id, p.id FROM roles r, permissions p
+        WHERE r.code = 'ADMIN' AND p.code IN ('ADMIN:READ','ADMIN:CREATE','ADMIN:UPDATE');
+    ]]></sql>
+    <rollback><sql>DELETE FROM permissions WHERE code IN ('ADMIN:READ','ADMIN:CREATE','ADMIN:UPDATE');</sql></rollback>
+  </changeSet>
+
+</databaseChangeLog>

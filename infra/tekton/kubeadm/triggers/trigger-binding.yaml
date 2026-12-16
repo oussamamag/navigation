@@ -1,0 +1,16 @@
+# Extracts the two fields the pipeline actually needs from a real GitHub "push" webhook payload
+# (https://docs.github.com/en/webhooks/webhook-events-and-payloads#push). `body.after` is the SHA
+# that was just pushed (not `head_commit.id` -- `after` is present even for merge/empty commits,
+# head_commit can be null on some push events e.g. branch deletes) and `body.repository.clone_url`
+# is the same repo URL already hardcoded in pipelinerun.yaml's manual params.
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerBinding
+metadata:
+  name: navigation-github-push-binding
+  namespace: tekton-pipelines
+spec:
+  params:
+    - name: git-url
+      value: $(body.repository.clone_url)
+    - name: git-revision
+      value: $(body.after)

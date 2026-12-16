@@ -1,0 +1,151 @@
+<mat-sidenav-container class="shell">
+  <mat-sidenav
+    #drawer
+    [mode]="isCompact() ? 'over' : 'side'"
+    [opened]="!isCompact()"
+    class="sidebar"
+  >
+    <div class="brand">
+      <mat-icon class="brand-icon">flight_takeoff</mat-icon>
+      <div class="brand-text">
+        <span class="brand-name">Navigation</span>
+        <span class="brand-sub">Navigation Support</span>
+      </div>
+    </div>
+
+    <div class="nav-section-label">Menu</div>
+
+    <mat-nav-list class="nav">
+      @for (item of navItems; track item.route) {
+        <a
+          mat-list-item
+          [routerLink]="item.route"
+          routerLinkActive="active"
+          (click)="onNavigate(drawer)"
+          [matTooltip]="item.ready ? '' : 'Bientôt disponible'"
+          matTooltipPosition="right"
+          [class.not-ready]="!item.ready"
+        >
+          <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
+          <span matListItemTitle class="nav-label">{{ item.label }}</span>
+        </a>
+      }
+    </mat-nav-list>
+  </mat-sidenav>
+
+  <mat-sidenav-content class="content">
+    <mat-toolbar class="topbar">
+      @if (isCompact()) {
+        <button mat-icon-button class="menu-btn" aria-label="Menu" (click)="drawer.toggle()">
+          <mat-icon>menu</mat-icon>
+        </button>
+      }
+      <span class="title">Air – Navigation Support</span>
+      <span class="spacer"></span>
+
+      @if (pendingSync() > 0) {
+        <button mat-icon-button aria-label="Synchronisation en attente"
+                [matTooltip]="pendingSync() + ' modification(s) en attente de synchronisation'">
+          <mat-icon [matBadge]="pendingSync()" matBadgeColor="accent" matBadgeSize="small"
+                    [class.spin]="syncStatus() === 'syncing'">sync</mat-icon>
+        </button>
+      }
+
+      <button mat-icon-button [matMenuTriggerFor]="themeMenu" aria-label="Apparence"
+              matTooltip="Apparence — clair, sombre ou système">
+        @switch (themeMode()) {
+          @case ('light') { <mat-icon>light_mode</mat-icon> }
+          @case ('dark') { <mat-icon>dark_mode</mat-icon> }
+          @default { <mat-icon>brightness_auto</mat-icon> }
+        }
+      </button>
+      <mat-menu #themeMenu="matMenu">
+        <button mat-menu-item (click)="setThemeMode('system')">
+          <mat-icon>brightness_auto</mat-icon>
+          <span>Système</span>
+          @if (themeMode() === 'system') { <mat-icon class="theme-check">check</mat-icon> }
+        </button>
+        <button mat-menu-item (click)="setThemeMode('light')">
+          <mat-icon>light_mode</mat-icon>
+          <span>Clair</span>
+          @if (themeMode() === 'light') { <mat-icon class="theme-check">check</mat-icon> }
+        </button>
+        <button mat-menu-item (click)="setThemeMode('dark')">
+          <mat-icon>dark_mode</mat-icon>
+          <span>Sombre</span>
+          @if (themeMode() === 'dark') { <mat-icon class="theme-check">check</mat-icon> }
+        </button>
+      </mat-menu>
+
+      <button mat-icon-button aria-label="Alertes" (click)="openAlertsPage()"
+              [class.alerts-pulsing]="openAlerts() > 0"
+              [matTooltip]="openAlerts() + ' alerte(s) ouverte(s)'">
+        <mat-icon [matBadge]="openAlerts()" [matBadgeHidden]="openAlerts() === 0"
+                  matBadgeColor="warn" matBadgeSize="small">notifications</mat-icon>
+      </button>
+
+      @if (user(); as u) {
+        <button mat-button [matMenuTriggerFor]="userMenu" class="user-btn">
+          <mat-icon>account_circle</mat-icon>
+          <span class="user-name">{{ u.username }}</span>
+          <mat-icon class="chevron">arrow_drop_down</mat-icon>
+        </button>
+        <mat-menu #userMenu="matMenu">
+          <div class="menu-header">
+            <div class="menu-user">{{ u.username }}</div>
+            <div class="menu-mail">{{ u.email }}</div>
+            <div class="menu-roles">{{ u.roles.join(', ') }}</div>
+          </div>
+          <button mat-menu-item (click)="changePassword()">
+            <mat-icon>password</mat-icon>
+            <span>Changer mon mot de passe</span>
+          </button>
+          <button mat-menu-item routerLink="/account/security">
+            <mat-icon>verified_user</mat-icon>
+            <span>Sécurité du compte (MFA, sessions)</span>
+          </button>
+          <button mat-menu-item (click)="logout()">
+            <mat-icon>logout</mat-icon>
+            <span>Se déconnecter</span>
+          </button>
+        </mat-menu>
+      }
+    </mat-toolbar>
+
+    @if (updateReady()) {
+      <div class="net-banner net-banner--update" role="status">
+        <mat-icon aria-hidden="true">system_update_alt</mat-icon>
+        <span class="net-banner__text">Nouvelle version disponible</span>
+        <button mat-button class="net-banner__action" (click)="reloadForUpdate()">Recharger</button>
+      </div>
+    }
+
+    @if (!online()) {
+      <div class="net-banner net-banner--offline" role="status">
+        <mat-icon aria-hidden="true">cloud_off</mat-icon>
+        <span class="net-banner__text">
+          Mode hors ligne — les modifications seront synchronisées à la reconnexion.
+        </span>
+      </div>
+    } @else if (syncStatus() === 'syncing') {
+      <div class="net-banner net-banner--syncing" role="status">
+        <mat-icon class="spin" aria-hidden="true">sync</mat-icon>
+        <span class="net-banner__text">Synchronisation des modifications hors ligne…</span>
+      </div>
+    } @else if (syncStatus() === 'synced') {
+      <div class="net-banner net-banner--synced" role="status">
+        <mat-icon aria-hidden="true">cloud_done</mat-icon>
+        <span class="net-banner__text">Synchronisé</span>
+      </div>
+    } @else if (syncStatus() === 'error') {
+      <div class="net-banner net-banner--error" role="status">
+        <mat-icon aria-hidden="true">sync_problem</mat-icon>
+        <span class="net-banner__text">{{ syncError() || 'Échec de la synchronisation.' }}</span>
+      </div>
+    }
+
+    <main class="page">
+      <router-outlet></router-outlet>
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>

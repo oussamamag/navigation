@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+  <!--
+    Outbound webhook (cahier des charges §9.5 "intégration possible avec systèmes tiers"):
+    single-row, admin-configurable table, same convention as 0025-alert-settings /
+    0025-anomaly-detection-settings. WebhookNotifier reads this row after every CRITICAL alert
+    (SPEC §19.1) and, when enabled with a target URL, POSTs a signed notification. Starts disabled
+    with no URL/secret — nothing is sent until an admin opts in via
+    PUT /api/v1/admin/settings/webhook. secret_encrypted is AES-256-GCM ciphertext
+    (WebhookSecretCipher), never the secret in clear.
+  -->
+  <changeSet id="0033-webhook-settings" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE webhook_settings (
+        id                uuid PRIMARY KEY,
+        version           bigint,
+        created_at        timestamptz,
+        updated_at        timestamptz,
+        created_by        varchar(255),
+        updated_by        varchar(255),
+        enabled           boolean NOT NULL DEFAULT false,
+        target_url        varchar(512),
+        secret_encrypted  varchar(512)
+      );
+
+      INSERT INTO webhook_settings (id, version, created_at, created_by, enabled)
+      VALUES (gen_random_uuid(), 0, now(), 'system', false);
+    ]]></sql>
+    <rollback><sql>DROP TABLE webhook_settings;</sql></rollback>
+  </changeSet>
+
+</databaseChangeLog>

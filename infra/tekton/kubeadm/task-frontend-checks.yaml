@@ -1,0 +1,17 @@
+# Lint du frontend avant la construction de l'image (identique au dépôt).
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: frontend-checks
+  namespace: tekton-pipelines
+spec:
+  workspaces:
+    - name: source
+  steps:
+    - name: lint
+      image: node:22-alpine
+      workingDir: $(workspaces.source.path)/navigation-frontend
+      script: |
+        set -eu
+        npm ci
+        npm run lint

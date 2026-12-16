@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+  <!-- Flights / exploitation schema, reference + demo data, and permissions (Phase 2). -->
+
+  <changeSet id="0009-reference" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE airlines (
+        id uuid PRIMARY KEY, version bigint, created_at timestamptz, updated_at timestamptz,
+        created_by varchar(255), updated_by varchar(255),
+        code varchar(8) NOT NULL UNIQUE, name varchar(120) NOT NULL
+      );
+      CREATE TABLE aircraft_types (
+        id uuid PRIMARY KEY, version bigint, created_at timestamptz, updated_at timestamptz,
+        created_by varchar(255), updated_by varchar(255),
+        code varchar(8) NOT NULL UNIQUE, name varchar(120) NOT NULL, wake_category varchar(1)
+      );
+      CREATE TABLE airports (
+        id uuid PRIMARY KEY, version bigint, created_at timestamptz, updated_at timestamptz,
+        created_by varchar(255), updated_by varchar(255),
+        code varchar(8) NOT NULL UNIQUE, name varchar(120) NOT NULL
+      );
+    ]]></sql>
+    <rollback>
+      <sql>DROP TABLE airlines;</sql><sql>DROP TABLE aircraft_types;</sql><sql>DROP TABLE airports;</sql>
+    </rollback>
+  </changeSet>
+
+  <changeSet id="0009-flights" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE flights (
+        id uuid PRIMARY KEY, version bigint, created_at timestamptz, updated_at timestamptz,
+        created_by varchar(255), updated_by varchar(255),
+        flight_number varchar(16) NOT NULL,
+        airline_id uuid NOT NULL REFERENCES airlines(id),
+        aircraft_type_id uuid NOT NULL REFERENCES aircraft_types(id),
+        origin_id uuid NOT NULL REFERENCES airports(id),
+        destination_id uuid NOT NULL REFERENCES airports(id),
+        scheduled_departure timestamptz, scheduled_arrival timestamptz,
+        actual_departure timestamptz, actual_arrival timestamptz,
+        runway varchar(8), status varchar(16) NOT NULL, remarks varchar(1000)
+      );
+      CREATE INDEX idx_flights_sched ON flights(scheduled_departure);
+      CREATE INDEX idx_flights_status ON flights(status);
+      CREATE TABLE flight_events (
+        id uuid PRIMARY KEY, version bigint, created_at timestamptz, updated_at timestamptz,
+        created_by varchar(255), updated_by varchar(255),
+        flight_id uuid NOT NULL REFERENCES flights(id) ON DELETE CASCADE,
+        event_type varchar(32) NOT NULL, description varchar(1000),
+        occurred_at timestamptz NOT NULL, recorded_by varchar(64)
+      );
+      CREATE INDEX idx_flight_events_flight ON flight_events(flight_id);
+    ]]></sql>
+    <rollback><sql>DROP TABLE flight_events;</sql><sql>DROP TABLE flights;</sql></rollback>
+  </changeSet>
+
+  <changeSet id="0009-seed-reference" author="navigation">
+    <sql><![CDATA[
+      INSERT INTO airlines (id, version, created_at, created_by, code, name) VALUES
+        (gen_random_uuid(),0,now(),'system','AFR','Air France'),
+        (gen_random_uuid(),0,now(),'system','DLH','Lufthansa'),
+        (gen_random_uuid(),0,now(),'system','BAW','British Airways'),
+        (gen_random_uuid(),0,now(),'system','UAE','Emirates'),
+        (gen_random_uuid(),0,now(),'system','TAP','TAP Air Portugal'),
+        (gen_random_uuid(),0,now(),'system','RAM','Royal Air Maroc');
+      INSERT INTO aircraft_types (id, version, created_at, created_by, code, name, wake_category) VALUES
+        (gen_random_uuid(),0,now(),'system','A320','Airbus A320','M'),
+        (gen_random_uuid(),0,now(),'system','A321','Airbus A321','M'),
+        (gen_random_uuid(),0,now(),'system','B738','Boeing 737-800','M'),
+        (gen_random_uuid(),0,now(),'system','A332','Airbus A330-200','H'),
+        (gen_random_uuid(),0,now(),'system','B77W','Boeing 777-300ER','H'),
+        (gen_random_uuid(),0,now(),'system','AT72','ATR 72','M'),
+        (gen_random_uuid(),0,now(),'system','CRJ9','Bombardier CRJ-900','M');
+      INSERT INTO airports (id, version, created_at, created_by, code, name) VALUES
+        (gen_random_uuid(),0,now(),'system','LFPG','Paris-Charles de Gaulle'),
+        (gen_random_uuid(),0,now(),'system','LFPO','Paris-Orly'),
+        (gen_random_uuid(),0,now(),'system','EGLL','Londres-Heathrow'),
+        (gen_random_uuid(),0,now(),'system','EDDF','Francfort'),
+        (gen_random_uuid(),0,now(),'system','OMDB','Dubaï'),
+        (gen_random_uuid(),0,now(),'system','LPPT','Lisbonne'),
+        (gen_random_uuid(),0,now(),'system','GMMN','Casablanca');
+    ]]></sql>
+    <rollback>
+      <sql>DELETE FROM airlines;</sql><sql>DELETE FROM aircraft_types;</sql><sql>DELETE FROM airports;</sql>
+    </rollback>
+  </changeSet>
+
+  <changeSet id="0009-seed-flights" author="navigation">
+    <sql><![CDATA[
+      INSERT INTO flights (id, version, created_at, created_by, flight_number, airline_id,
+        aircraft_type_id, origin_id, destination_id, scheduled_departure, scheduled_arrival,
+        actual_departure, runway, status)
+      SELECT gen_random_uuid(),0,now(),'system', v.fn,
+        (select id from airlines a where a.code=v.al),
+        (select id from aircraft_types t where t.code=v.ac),
+        (select id from airports o where o.code=v.orig),
+        (select id from airports d where d.code=v.dest),
+        now()+v.dep::interval, now()+v.arr::interval, v.actual::timestamptz, v.rwy, v.st
+      FROM (VALUES
+        ('AF1234','AFR','A320','LFPG','EGLL','30 minutes','1 hour 45 minutes', NULL,       '27L','BOARDING'),
+        ('LH451','DLH','A332','EDDF','LFPG','-20 minutes','1 hour',            (now()-interval '18 minutes'),'09R','DEPARTED'),
+        ('BA306','BAW','B738','EGLL','LFPO','2 hours','3 hours 10 minutes',    NULL,       '26R','SCHEDULED'),
+        ('EK75','UAE','B77W','OMDB','LFPG','5 hours','12 hours',               NULL,       NULL, 'SCHEDULED'),
+        ('TP440','TAP','A321','LPPT','LFPG','-2 hours','-15 minutes',          (now()-interval '2 hours'),'08','LANDED'),
+        ('AT785','RAM','B738','GMMN','LFPO','1 hour 30 minutes','4 hours',     NULL,       NULL, 'DELAYED')
+      ) AS v(fn,al,ac,orig,dest,dep,arr,actual,rwy,st);
+    ]]></sql>
+    <rollback><sql>DELETE FROM flights;</sql></rollback>
+  </changeSet>
+
+  <changeSet id="0009-permissions" author="navigation">
+    <sql><![CDATA[
+      INSERT INTO permissions (id, version, created_at, created_by, code, description) VALUES
+        (gen_random_uuid(),0,now(),'system','FLIGHTS:READ','Read flights'),
+        (gen_random_uuid(),0,now(),'system','FLIGHTS:CREATE','Create flights'),
+        (gen_random_uuid(),0,now(),'system','FLIGHTS:UPDATE','Update flights'),
+        (gen_random_uuid(),0,now(),'system','FLIGHTS:DELETE','Delete flights'),
+        (gen_random_uuid(),0,now(),'system','FLIGHTS:EXPORT','Export flights');
+
+      INSERT INTO role_permissions (role_id, permission_id)
+        SELECT r.id, p.id FROM roles r, permissions p
+        WHERE r.code='PISTE' AND p.code IN ('FLIGHTS:READ','FLIGHTS:CREATE','FLIGHTS:UPDATE','FLIGHTS:EXPORT');
+      INSERT INTO role_permissions (role_id, permission_id)
+        SELECT r.id, p.id FROM roles r, permissions p
+        WHERE r.code='SUPERVISEUR' AND p.code IN ('FLIGHTS:READ','FLIGHTS:EXPORT');
+      INSERT INTO role_permissions (role_id, permission_id)
+        SELECT r.id, p.id FROM roles r, permissions p
+        WHERE r.code='QUALITE' AND p.code IN ('FLIGHTS:READ','FLIGHTS:EXPORT');
+      INSERT INTO role_permissions (role_id, permission_id)
+        SELECT r.id, p.id FROM roles r, permissions p
+        WHERE r.code IN ('ATC','AIS','CONSULTATION') AND p.code='FLIGHTS:READ';
+    ]]></sql>
+    <rollback>
+      <sql>DELETE FROM role_permissions WHERE permission_id IN (SELECT id FROM permissions WHERE code LIKE 'FLIGHTS:%');</sql>
+      <sql>DELETE FROM permissions WHERE code LIKE 'FLIGHTS:%';</sql>
+    </rollback>
+  </changeSet>
+
+</databaseChangeLog>

@@ -1,0 +1,107 @@
+<app-page-header title="Statistiques" subtitle="Analyse du trafic et indicateurs (SPEC §8.4)">
+  <button mat-stroked-button (click)="applyPreset('day')">Jour</button>
+  <button mat-stroked-button (click)="applyPreset('week')">Semaine</button>
+  <button mat-stroked-button (click)="applyPreset('month')">Mois</button>
+  <button mat-stroked-button (click)="applyPreset('year')">Année</button>
+  <mat-form-field appearance="outline" class="date" subscriptSizing="dynamic">
+    <mat-label>Du</mat-label>
+    <input matInput type="date" [(ngModel)]="from" (ngModelChange)="load()" />
+  </mat-form-field>
+  <mat-form-field appearance="outline" class="date" subscriptSizing="dynamic">
+    <mat-label>Au</mat-label>
+    <input matInput type="date" [(ngModel)]="to" (ngModelChange)="load()" />
+  </mat-form-field>
+  @if (canExport) {
+    <button mat-stroked-button (click)="exportCsv()"><mat-icon>download</mat-icon> Export CSV</button>
+    <button mat-stroked-button (click)="exportPdf()"><mat-icon>picture_as_pdf</mat-icon> Export PDF</button>
+    <button mat-stroked-button (click)="exportExcel()"><mat-icon>table_view</mat-icon> Export Excel</button>
+  }
+  <button mat-stroked-button (click)="analyze()" [disabled]="analyzing() || loading()">
+    <mat-icon>auto_awesome</mat-icon> Analyse (IA)
+  </button>
+</app-page-header>
+
+@if (loading()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+
+@if (analyzing()) {
+  <mat-card class="insight-card">
+    <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+    <p class="insight-loading">Analyse des statistiques…</p>
+  </mat-card>
+}
+@if (analysisError(); as err) {
+  <mat-card class="insight-card insight-error">
+    <mat-icon>error_outline</mat-icon><span>{{ err }}</span>
+  </mat-card>
+}
+@if (insight(); as i) {
+  <mat-card class="insight-card">
+    <h2><mat-icon>auto_awesome</mat-icon> Analyse générée par IA</h2>
+    <p class="insight-text">{{ i.insight }}</p>
+    @if (i.unverified?.length) {
+      <p class="unverified">
+        <mat-icon>warning_amber</mat-icon>
+        <span>Chiffres à vérifier, absents des statistiques : {{ i.unverified!.join(', ') }}</span>
+      </p>
+    }
+    <p class="insight-provenance">
+      Modèle : {{ i.provider }}/{{ i.model }} — fondée uniquement sur les chiffres ci-dessous, à vérifier avant diffusion.
+    </p>
+  </mat-card>
+}
+
+@if (data(); as d) {
+  <div class="kpis">
+    <mat-card class="kpi">
+      <div class="kpi-icon" style="background: rgba(47,111,237,.12); color:#2f6fed"><mat-icon>flight</mat-icon></div>
+      <div><div class="kpi-value">{{ d.totalFlights }}</div><div class="kpi-label">Vols au total</div></div>
+    </mat-card>
+    <mat-card class="kpi">
+      <div class="kpi-icon" style="background: rgba(224,138,30,.14); color:#b26a00"><mat-icon>schedule</mat-icon></div>
+      <div><div class="kpi-value">{{ d.delayRatePct }}%</div><div class="kpi-label">Taux de retard ({{ d.delayed }})</div></div>
+    </mat-card>
+    <mat-card class="kpi">
+      <div class="kpi-icon" style="background: rgba(224,138,30,.14); color:#b26a00"><mat-icon>timer</mat-icon></div>
+      <div><div class="kpi-value">{{ d.avgDelayMinutes }} min</div><div class="kpi-label">Retard moyen</div></div>
+    </mat-card>
+    <mat-card class="kpi">
+      <div class="kpi-icon" style="background: rgba(197,59,59,.12); color:#c53b3b"><mat-icon>cancel</mat-icon></div>
+      <div><div class="kpi-value">{{ d.cancellationRatePct }}%</div><div class="kpi-label">Taux d'annulation ({{ d.cancelled }})</div></div>
+    </mat-card>
+    <mat-card class="kpi">
+      <div class="kpi-icon" style="background: rgba(31,138,76,.12); color:#1f8a4c"><mat-icon>business</mat-icon></div>
+      <div><div class="kpi-value">{{ d.distinctAirlines }}</div><div class="kpi-label">Compagnies</div></div>
+    </mat-card>
+  </div>
+
+  <div class="charts">
+    <mat-card class="chart-card">
+      <h2>Vols par type d'appareil</h2>
+      <app-h-bars [items]="d.byAircraftType" />
+    </mat-card>
+    <mat-card class="chart-card">
+      <h2>Vols par compagnie</h2>
+      <app-h-bars [items]="d.byAirline" />
+    </mat-card>
+    <mat-card class="chart-card">
+      <h2>Répartition par statut</h2>
+      <app-h-bars [items]="statusBars()" />
+    </mat-card>
+    <mat-card class="chart-card">
+      <h2>Départs par provenance</h2>
+      <app-h-bars [items]="d.byOrigin" />
+    </mat-card>
+    <mat-card class="chart-card">
+      <h2>Arrivées par destination</h2>
+      <app-h-bars [items]="d.byDestination" />
+    </mat-card>
+    <mat-card class="chart-card wide">
+      <h2>Trafic par plage horaire (UTC)</h2>
+      <app-column-chart [items]="d.byHour" label="h" />
+    </mat-card>
+    <mat-card class="chart-card wide">
+      <h2>Évolution mensuelle</h2>
+      <app-column-chart [items]="d.monthly" />
+    </mat-card>
+  </div>
+}

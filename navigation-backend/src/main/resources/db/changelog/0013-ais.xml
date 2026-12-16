@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+  <!-- AIS advanced (Phase 3A): AIS typing on documents, targeted distribution, read receipts,
+       and the DOCUMENTS:VALIDATE permission. Column adds are nullable / defaulted so existing
+       GED rows are unaffected. -->
+
+  <changeSet id="0013-documents-ais-columns" author="navigation">
+    <sql><![CDATA[
+      ALTER TABLE documents ADD COLUMN ais_type       varchar(16) NOT NULL DEFAULT 'OTHER';
+      ALTER TABLE documents ADD COLUMN reference       varchar(120);
+      ALTER TABLE documents ADD COLUMN effective_date  date;
+      ALTER TABLE documents ADD COLUMN expiry_date      date;
+      ALTER TABLE documents ADD COLUMN revision         varchar(32);
+      CREATE INDEX idx_documents_ais_type ON documents(ais_type);
+      CREATE INDEX idx_documents_expiry   ON documents(expiry_date);
+    ]]></sql>
+    <rollback>
+      <sql>DROP INDEX IF EXISTS idx_documents_expiry;</sql>
+      <sql>DROP INDEX IF EXISTS idx_documents_ais_type;</sql>
+      <sql>ALTER TABLE documents DROP COLUMN revision;</sql>
+      <sql>ALTER TABLE documents DROP COLUMN expiry_date;</sql>
+      <sql>ALTER TABLE documents DROP COLUMN effective_date;</sql>
+      <sql>ALTER TABLE documents DROP COLUMN reference;</sql>
+      <sql>ALTER TABLE documents DROP COLUMN ais_type;</sql>
+    </rollback>
+  </changeSet>
+
+  <changeSet id="0013-document-distributions" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE document_distributions (
+        id             uuid PRIMARY KEY,
+        version        bigint,
+        created_at     timestamptz,
+        updated_at     timestamptz,
+        created_by     varchar(255),
+        updated_by     varchar(255),
+        document_id    uuid        NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+        target_type    varchar(16) NOT NULL,
+        target_ref     varchar(64) NOT NULL,
+        distributed_by varchar(64) NOT NULL,
+        distributed_at timestamptz NOT NULL,
+        note           varchar(500)
+      );
+      CREATE INDEX idx_doc_dist_doc    ON document_distributions(document_id);
+      CREATE INDEX idx_doc_dist_target ON document_distributions(target_type, target_ref);
+    ]]></sql>
+    <rollback><sql>DROP TABLE document_distributions;</sql></rollback>
+  </changeSet>
+
+  <changeSet id="0013-read-receipts" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE read_receipts (
+        id          uuid PRIMARY KEY,
+        version     bigint,
+        created_at  timestamptz,
+        updated_at  timestamptz,
+        created_by  varchar(255),
+        updated_by  varchar(255),
+        document_id uuid        NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+        user_login  varchar(64) NOT NULL,
+        read_at     timestamptz NOT NULL,
+        CONSTRAINT uq_read_receipts_doc_user UNIQUE (document_id, user_login)
+      );
+      CREATE INDEX idx_read_receipts_doc ON read_receipts(document_id);
+    ]]></sql>
+    <rollback><sql>DROP TABLE read_receipts;</sql></rollback>
+  </changeSet>
+
+  <changeSet id="0013-ais-permissions" author="navigation">
+    <sql><![CDATA[
+      INSERT INTO permissions (id, version, created_at, created_by, code, description) VALUES
+        (gen_random_uuid(), 0, now(), 'system', 'DOCUMENTS:VALIDATE',
+         'Validate / distribute documents and review read receipts');
+
+      -- AIS (full), SUPERVISEUR (RV) and QUALITE (RVE) hold the validate/distribute permission (SPEC §8).
+      INSERT INTO role_permissions (role_id, permission_id)
+        SELECT r.id, p.id FROM roles r, permissions p
+        WHERE r.code IN ('AIS','SUPERVISEUR','QUALITE')
+          AND p.code = 'DOCUMENTS:VALIDATE';
+    ]]></sql>
+    <rollback>
+      <sql>DELETE FROM role_permissions WHERE permission_id IN (SELECT id FROM permissions WHERE code = 'DOCUMENTS:VALIDATE');</sql>
+      <sql>DELETE FROM permissions WHERE code = 'DOCUMENTS:VALIDATE';</sql>
+    </rollback>
+  </changeSet>
+
+</databaseChangeLog>

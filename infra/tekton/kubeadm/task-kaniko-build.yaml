@@ -1,0 +1,43 @@
+# Construction et publication d'une image sur Docker Hub, sans démon Docker (Kaniko).
+# Les identifiants Docker Hub sont montés depuis le secret dockerhub-creds (clé .dockerconfigjson -> config.json).
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: kaniko-build
+  namespace: tekton-pipelines
+spec:
+  params:
+    - name: IMAGE
+      type: string
+    - name: DOCKERFILE
+      type: string
+    - name: CONTEXT
+      type: string
+  workspaces:
+    - name: source
+  volumes:
+    - name: docker-config
+      secret:
+        secretName: dockerhub-creds
+        items:
+          - key: .dockerconfigjson
+            path: config.json
+  steps:
+    - name: build-and-push
+      image: gcr.io/kaniko-project/executor:v1.23.2
+      # Commande explicite : sans elle, Tekton interroge gcr.io à chaque création de pod pour lire le
+      # point d'entrée de l'image (échec « dial tcp …:443: connection refused » sur la run fdxzk).
+      command: ["/kaniko/executor"]
+      volumeMounts:
+        - name: docker-config
+          mountPath: /kaniko/.docker
+      args:
+        - --dockerfile=$(params.DOCKERFILE)
+        - --context=$(workspaces.source.path)/$(params.CONTEXT)
+        - --destination=$(params.IMAGE)
+        # Cache des couches désactivé (11/11/2026) : aucun gain mesurable sur ce réseau. Mesures
+        # (build-backend / build-frontend) : nsrn4 sans cache 15 min 10 / 4 min 42 ; mv87s avec cache
+        # 27 min 00 / 8 min 42 ; pl488 sans cache 19 min 52 / 14 min 12. Les durées varient surtout avec
+        # le réseau et la charge. Sans cache : configuration plus simple, pas de dépôt de cache à tenir.
+        # Pour le réactiver : --cache=true et --cache-repo=docker.io/khouloud01/navigation-cache.
+        - --cache=false

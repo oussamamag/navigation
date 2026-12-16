@@ -1,0 +1,35 @@
+# Builds and pushes a container image from the cloned source, without a Docker daemon (Kaniko --
+# the standard way to build images inside a Kubernetes cluster). Pushes over plain HTTP to
+# minikube's in-cluster registry addon (--insecure) -- a real cluster would point IMAGE at a real
+# registry with real credentials instead (see pipeline-build-and-push.yaml's comments).
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: kaniko-build
+  namespace: tekton-pipelines
+spec:
+  params:
+    - name: IMAGE
+      type: string
+    - name: DOCKERFILE
+      type: string
+    - name: CONTEXT
+      type: string
+    # Dépôt de cache des couches Kaniko : les couches de dépendances Maven (étape go-offline du
+    # Dockerfile.ci) sont réutilisées d'un build à l'autre tant que pom.xml ne change pas.
+    - name: CACHE_REPO
+      type: string
+      default: registry.kube-system.svc.cluster.local/navigation-kaniko-cache
+  workspaces:
+    - name: source
+  steps:
+    - name: build-and-push
+      image: gcr.io/kaniko-project/executor:v1.23.2
+      args:
+        - --dockerfile=$(params.DOCKERFILE)
+        - --context=$(workspaces.source.path)/$(params.CONTEXT)
+        - --destination=$(params.IMAGE)
+        - --cache=true
+        - --cache-repo=$(params.CACHE_REPO)
+        - --insecure
+        - --skip-tls-verify

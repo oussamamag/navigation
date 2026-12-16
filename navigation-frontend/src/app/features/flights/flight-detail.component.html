@@ -1,0 +1,72 @@
+@if (loading()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+
+@if (detail(); as d) {
+  <a routerLink="/flights" class="back"><mat-icon>arrow_back</mat-icon> Exploitation</a>
+
+  <mat-card class="header">
+    <div class="identity">
+      <mat-icon class="plane">flight</mat-icon>
+      <div>
+        <div class="title-row">
+          <h1>{{ d.flight.flightNumber }}</h1>
+          <app-flight-status [status]="d.flight.status" />
+        </div>
+        <div class="route">
+          <span class="mono">{{ d.flight.originCode }}</span>
+          <mat-icon>arrow_right_alt</mat-icon>
+          <span class="mono">{{ d.flight.destinationCode }}</span>
+          <span class="sep">·</span> {{ d.flight.airlineName }}
+          <span class="sep">·</span> <span class="mono">{{ d.flight.aircraftTypeCode }}</span>
+          @if (d.flight.runway) { <span class="sep">·</span> Piste {{ d.flight.runway }} }
+        </div>
+      </div>
+    </div>
+    <div class="actions">
+      @if (canUpdate) {
+        <button mat-stroked-button (click)="changeStatus()"><mat-icon>swap_horiz</mat-icon> Statut</button>
+        <button mat-stroked-button (click)="edit()"><mat-icon>edit</mat-icon> Modifier</button>
+      }
+      @if (canDelete) {
+        <button mat-icon-button color="warn" (click)="remove()" matTooltip="Supprimer"><mat-icon>delete</mat-icon></button>
+      }
+    </div>
+  </mat-card>
+
+  <div class="grid">
+    <mat-card class="times">
+      <h2>Horaires (UTC)</h2>
+      <div class="time-grid">
+        <div><span class="label">Départ prévu</span><span class="val">{{ (d.flight.scheduledDeparture | date:'dd/MM/yyyy HH:mm':'UTC') || '—' }}</span></div>
+        <div><span class="label">Départ réel</span><span class="val">{{ (d.flight.actualDeparture | date:'dd/MM/yyyy HH:mm':'UTC') || '—' }}</span></div>
+        <div><span class="label">Arrivée prévue</span><span class="val">{{ (d.flight.scheduledArrival | date:'dd/MM/yyyy HH:mm':'UTC') || '—' }}</span></div>
+        <div><span class="label">Arrivée réelle</span><span class="val">{{ (d.flight.actualArrival | date:'dd/MM/yyyy HH:mm':'UTC') || '—' }}</span></div>
+      </div>
+      @if (d.remarks) { <div class="remarks"><span class="label">Remarques</span><p>{{ d.remarks }}</p></div> }
+    </mat-card>
+
+    <mat-card class="events">
+      <h2>Historique des événements</h2>
+      @if (d.events.length === 0) {
+        <p class="none">Aucun événement.</p>
+      } @else {
+        <ul class="timeline">
+          @for (e of d.events; track e.id) {
+            <li>
+              <span class="type">{{ e.eventType }}</span>
+              <span class="desc">{{ e.description }}</span>
+              <span class="meta">{{ e.occurredAt | date:'dd/MM HH:mm':'UTC' }} · {{ e.recordedBy }}</span>
+            </li>
+          }
+        </ul>
+      }
+      @if (canUpdate) {
+        <div class="add-event">
+          <input [(ngModel)]="newEvent" (keydown.enter)="addEvent()" placeholder="Ajouter une observation…" />
+          <button mat-flat-button color="primary" (click)="addEvent()" [disabled]="!newEvent.trim()">
+            <mat-icon>add</mat-icon>
+          </button>
+        </div>
+      }
+    </mat-card>
+  </div>
+}

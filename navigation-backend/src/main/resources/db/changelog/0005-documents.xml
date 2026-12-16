@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+  <!-- Document management (GED) schema, reference data and permissions (Phase 1D). -->
+
+  <changeSet id="0005-document-categories" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE document_categories (
+        id         uuid PRIMARY KEY,
+        version    bigint,
+        created_at timestamptz,
+        updated_at timestamptz,
+        created_by varchar(255),
+        updated_by varchar(255),
+        code       varchar(32)  NOT NULL UNIQUE,
+        name       varchar(120) NOT NULL
+      );
+    ]]></sql>
+    <rollback><sql>DROP TABLE document_categories;</sql></rollback>
+  </changeSet>
+
+  <changeSet id="0005-documents" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE documents (
+        id          uuid PRIMARY KEY,
+        version     bigint,
+        created_at  timestamptz,
+        updated_at  timestamptz,
+        created_by  varchar(255),
+        updated_by  varchar(255),
+        title       varchar(200)  NOT NULL,
+        description varchar(1000),
+        category_id uuid NOT NULL REFERENCES document_categories(id)
+      );
+      CREATE TABLE document_tags (
+        document_id uuid NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+        tag         varchar(64) NOT NULL,
+        PRIMARY KEY (document_id, tag)
+      );
+    ]]></sql>
+    <rollback>
+      <sql>DROP TABLE document_tags;</sql>
+      <sql>DROP TABLE documents;</sql>
+    </rollback>
+  </changeSet>
+
+  <changeSet id="0005-document-versions" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE document_versions (
+        id             uuid PRIMARY KEY,
+        version        bigint,
+        created_at     timestamptz,
+        updated_at     timestamptz,
+        created_by     varchar(255),
+        updated_by     varchar(255),
+        document_id    uuid NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+        version_number integer     NOT NULL,
+        file_name      varchar(255) NOT NULL,
+        content_type   varchar(120),
+        size_bytes     bigint      NOT NULL,
+        storage_key    varchar(64) NOT NULL,
+        note           varchar(500)
+      );
+      CREATE INDEX idx_document_versions_doc ON document_versions(document_id);
+    ]]></sql>
+    <rollback><sql>DROP TABLE document_versions;</sql></rollback>
+  </changeSet>
+
+  <changeSet id="0005-document-access-log" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE document_access_log (
+        id             uuid PRIMARY KEY,
+        version        bigint,
+        created_at     timestamptz,
+        updated_at     timestamptz,
+        created_by     varchar(255),
+        updated_by     varchar(255),
+        document_id    uuid       NOT NULL,
+        version_number integer,
+        username       varchar(64) NOT NULL,
+        action         varchar(32) NOT NULL
+      );
+      CREATE INDEX idx_document_access_doc ON document_access_log(document_id);
+    ]]></sql>
+    <rollback><sql>DROP TABLE document_access_log;</sql></rollback>
+  </changeSet>
+
+  <changeSet id="0005-seed-categories" author="navigation">
+    <sql><![CDATA[
+      INSERT INTO document_categories (id, version, created_at, created_by, code, name) VALUES
+        (gen_random_uuid(), 0, now(), 'system', 'AIP',          'AIP'),
+        (gen_random_uuid(), 0, now(), 'system', 'SUP',          'Supplément AIP (SUP)'),
+        (gen_random_uuid(), 0, now(), 'system', 'AIC',          'Circulaire AIC'),
+        (gen_random_uuid(), 0, now(), 'system', 'PROCEDURE',    'Procédure interne'),
+        (gen_random_uuid(), 0, now(), 'system', 'NOTE_SERVICE', 'Note de service'),
+        (gen_random_uuid(), 0, now(), 'system', 'CIRCULAIRE',   'Circulaire'),
+        (gen_random_uuid(), 0, now(), 'system', 'QUALITE',      'Document qualité');
+    ]]></sql>
+    <rollback><sql>DELETE FROM document_categories;</sql></rollback>
+  </changeSet>
+
+  <changeSet id="0005-seed-document-permissions" author="navigation">
+    <sql><![CDATA[
+      INSERT INTO permissions (id, version, created_at, created_by, code, description) VALUES
+        (gen_random_uuid(), 0, now(), 'system', 'DOCUMENTS:READ',   'Read documents'),
+        (gen_random_uuid(), 0, now(), 'system', 'DOCUMENTS:CREATE', 'Upload documents'),
+        (gen_random_uuid(), 0, now(), 'system', 'DOCUMENTS:UPDATE', 'Update documents / add versions'),
+        (gen_random_uuid(), 0, now(), 'system', 'DOCUMENTS:DELETE', 'Delete documents');
+
+      -- AIS agents manage the GED
+      INSERT INTO role_permissions (role_id, permission_id)
+        SELECT r.id, p.id FROM roles r, permissions p
+        WHERE r.code = 'AIS'
+          AND p.code IN ('DOCUMENTS:READ','DOCUMENTS:CREATE','DOCUMENTS:UPDATE','DOCUMENTS:DELETE');
+
+      -- Everyone else reads
+      INSERT INTO role_permissions (role_id, permission_id)
+        SELECT r.id, p.id FROM roles r, permissions p
+        WHERE r.code IN ('SUPERVISEUR','ATC','PISTE','QUALITE','RH_FORMATION','CONSULTATION')
+          AND p.code = 'DOCUMENTS:READ';
+    ]]></sql>
+    <rollback>
+      <sql>DELETE FROM role_permissions WHERE permission_id IN (SELECT id FROM permissions WHERE code LIKE 'DOCUMENTS:%');</sql>
+      <sql>DELETE FROM permissions WHERE code LIKE 'DOCUMENTS:%';</sql>
+    </rollback>
+  </changeSet>
+
+</databaseChangeLog>

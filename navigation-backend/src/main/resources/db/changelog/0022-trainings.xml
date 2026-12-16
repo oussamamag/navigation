@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+  <!-- "Suivi des formations" (SPEC §8.5) — training history per agent. -->
+  <changeSet id="0022-trainings" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE trainings (
+        id                    uuid PRIMARY KEY,
+        version               bigint,
+        created_at            timestamptz,
+        updated_at            timestamptz,
+        created_by            varchar(255),
+        updated_by            varchar(255),
+        agent_id              uuid NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
+        title                 varchar(160) NOT NULL,
+        provider              varchar(160),
+        completion_date       date NOT NULL,
+        duration_hours        integer,
+        outcome               varchar(16) NOT NULL,
+        certificate_reference varchar(80)
+      );
+      CREATE INDEX idx_trainings_agent ON trainings(agent_id);
+    ]]></sql>
+    <rollback><sql>DROP TABLE trainings;</sql></rollback>
+  </changeSet>
+
+</databaseChangeLog>

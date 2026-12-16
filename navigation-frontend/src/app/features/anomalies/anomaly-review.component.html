@@ -1,0 +1,104 @@
+<app-page-header
+  title="Signalements d'anomalies"
+  subtitle="Détection non critique — candidats à revue humaine (SPEC §3.10)">
+  <mat-button-toggle-group [(ngModel)]="status" (change)="load()" hideSingleSelectionIndicator>
+    <mat-button-toggle value="NEW">À revoir</mat-button-toggle>
+    <mat-button-toggle value="CONFIRMED">Confirmés</mat-button-toggle>
+    <mat-button-toggle value="DISMISSED">Rejetés</mat-button-toggle>
+    <mat-button-toggle [value]="''">Tous</mat-button-toggle>
+  </mat-button-toggle-group>
+  @if (canReview) {
+    <button mat-stroked-button (click)="refresh()"><mat-icon>radar</mat-icon> Analyser</button>
+  }
+</app-page-header>
+
+<!-- Governance banner (SPEC §6.2): advisory flags, human review required, never auto-actioned. -->
+<div class="advisory" role="note">
+  <mat-icon>gpp_maybe</mat-icon>
+  <div>
+    <strong>Signalements consultatifs — jugement humain requis.</strong>
+    Ces anomalies non critiques sont détectées par heuristique explicable et doivent être confirmées
+    ou rejetées par un agent habilité. Aucune action opérationnelle ou critique n'est déclenchée
+    automatiquement.
+  </div>
+</div>
+
+@if (loading()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+
+@if (!loading() && anomalies().length === 0) {
+  <div class="empty">
+    <mat-icon>fact_check</mat-icon>
+    <p>Aucun signalement {{ status === 'NEW' ? 'à revoir' : '' }}.</p>
+  </div>
+}
+
+<div class="list">
+  @for (a of anomalies(); track a.id) {
+    <mat-card class="anomaly" [class]="sevClass(a)">
+      <div class="sev-bar"></div>
+      <mat-icon class="type-icon">{{ icon(a.type) }}</mat-icon>
+      <div class="body">
+        <div class="top">
+          <span class="title">{{ a.title }}</span>
+          <span class="kind">{{ typeLabel(a.type) }}</span>
+          @if (a.sourceRef) { <span class="ref">{{ a.sourceRef }}</span> }
+          <span class="sev-tag">{{ a.severity }}</span>
+          <span class="status-tag" [class]="a.reviewStatus.toLowerCase()">
+            {{
+              a.reviewStatus === 'NEW'
+                ? 'À revoir'
+                : a.reviewStatus === 'CONFIRMED'
+                  ? 'Confirmé'
+                  : 'Rejeté'
+            }}
+          </span>
+        </div>
+        <div class="detail">{{ a.detail }}</div>
+        @if (a.metric) {
+          <div class="why"><mat-icon>science</mat-icon><span>{{ a.metric }}</span></div>
+        }
+        <div class="meta">
+          Détecté le {{ a.detectedAt | date: 'dd/MM HH:mm':'UTC' }}
+          @if (a.reviewStatus !== 'NEW') {
+            · <span class="reviewed">
+              {{ a.reviewStatus === 'CONFIRMED' ? 'Confirmé' : 'Rejeté' }} par
+              {{ a.reviewedBy }} le {{ a.reviewedAt | date: 'dd/MM HH:mm':'UTC' }}
+            </span>
+            @if (a.reviewComment) { <span class="comment">« {{ a.reviewComment }} »</span> }
+          }
+        </div>
+
+        @if (canReview && a.reviewStatus === 'NEW' && openId() === a.id) {
+          <div class="review-panel">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="comment-field">
+              <mat-label>Commentaire (obligatoire pour rejeter)</mat-label>
+              <textarea
+                matInput
+                rows="2"
+                [(ngModel)]="comment"
+                placeholder="Motif / observation du réviseur"></textarea>
+            </mat-form-field>
+            <div class="review-actions">
+              <button mat-flat-button color="primary" (click)="confirm(a)">
+                <mat-icon>check_circle</mat-icon> Confirmer
+              </button>
+              <button
+                mat-stroked-button
+                (click)="dismiss(a)"
+                [disabled]="!comment.trim()">
+                <mat-icon>cancel</mat-icon> Rejeter
+              </button>
+            </div>
+          </div>
+        }
+      </div>
+
+      @if (canReview && a.reviewStatus === 'NEW') {
+        <button mat-stroked-button class="review-toggle" (click)="toggleReview(a)">
+          <mat-icon>{{ openId() === a.id ? 'expand_less' : 'gavel' }}</mat-icon>
+          {{ openId() === a.id ? 'Fermer' : 'Réviser' }}
+        </button>
+      }
+    </mat-card>
+  }
+</div>

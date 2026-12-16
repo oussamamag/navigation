@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      containers:
+        - name: frontend
+          # Overlays patch the tag/registry via kustomization.yaml's `images:` transformer.
+          image: navigation-frontend:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            # 8080, not 80: the image's runtime stage is nginxinc/nginx-unprivileged
+            # (navigation-frontend/Dockerfile) -- non-root, so it can't bind a port below 1024.
+            - containerPort: 8080
+          readinessProbe:
+            httpGet: { path: /, port: 8080 }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /, port: 8080 }
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 200m, memory: 128Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+spec:
+  selector:
+    app: frontend
+  ports:
+    # Service port stays 80 (what Ingress/other Services reference by name -- see
+    # base/ingress.yaml, overlays/cloud/ingress.yaml -- neither needed a change); only the
+    # container-facing targetPort moves to 8080 (nginx-unprivileged, non-root, see Deployment above).
+    - port: 80
+      targetPort: 8080

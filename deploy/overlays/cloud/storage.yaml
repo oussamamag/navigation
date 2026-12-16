@@ -1,0 +1,12 @@
+# Strategic-merge patch: adds keys to the existing backend-config ConfigMap (base/configmap.yaml)
+# without replacing it -- switches the backend to the MinIO-backed DocumentStorage for cloud.
+# The matching NAVIGATION_MINIO_ACCESS_KEY / NAVIGATION_MINIO_SECRET_KEY must be supplied in
+# backend-secret alongside the other real secrets -- see README.md point 3.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-config
+data:
+  NAVIGATION_STORAGE_TYPE: "minio"
+  NAVIGATION_MINIO_ENDPOINT: "http://minio:9000"
+  NAVIGATION_MINIO_BUCKET: "navigation-documents"

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+  <!--
+    Authentication hardening (cahier des charges §9.1, previously ABSENT/PARTIEL):
+      1) TOTP-based MFA (RFC 6238) — two new columns on users. The secret is never stored in
+         clear; mfa_secret_encrypted holds an AES-256-GCM ciphertext (see TotpSecretCipher).
+      2) Session tracking — a lightweight record created at login (local, LDAP and post-MFA),
+         alongside the existing stateless JWT. Lets a user list and revoke active sessions; the
+         JWT carries the session id ("sid" claim) so a revoked session is rejected on its very
+         next request even though the JWT itself has not expired yet.
+  -->
+
+  <changeSet id="0027-mfa-columns" author="navigation">
+    <sql><![CDATA[
+      ALTER TABLE users ADD COLUMN mfa_enabled boolean NOT NULL DEFAULT false;
+      ALTER TABLE users ADD COLUMN mfa_secret_encrypted text;
+    ]]></sql>
+    <rollback>
+      <sql>ALTER TABLE users DROP COLUMN mfa_enabled;</sql>
+      <sql>ALTER TABLE users DROP COLUMN mfa_secret_encrypted;</sql>
+    </rollback>
+  </changeSet>
+
+  <changeSet id="0027-user-sessions" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE user_sessions (
+        id            uuid PRIMARY KEY,
+        version       bigint,
+        created_at    timestamptz,
+        updated_at    timestamptz,
+        created_by    varchar(255),
+        updated_by    varchar(255),
+        user_id       uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        device_label  varchar(255),
+        ip            varchar(64),
+        user_agent    varchar(255),
+        last_seen_at  timestamptz NOT NULL,
+        expires_at    timestamptz NOT NULL,
+        revoked_at    timestamptz
+      );
+      CREATE INDEX idx_user_sessions_user_id ON user_sessions(user_id);
+    ]]></sql>
+    <rollback><sql>DROP TABLE user_sessions;</sql></rollback>
+  </changeSet>
+
+</databaseChangeLog>

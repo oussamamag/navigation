@@ -1,0 +1,52 @@
+# Templates a PipelineRun off navigation-build-and-push (pipeline-build-and-push.yaml), mirroring
+# the manual pipelinerun.yaml exactly -- same images, same workspace PVC, same ServiceAccount --
+# except git-revision comes from the webhook payload (via trigger-binding.yaml) instead of being
+# hardcoded to "master". That's the whole point of this file: every push now builds the commit
+# that was actually pushed, not whatever "master" happened to resolve to when someone remembered
+# to run pipelinerun.yaml by hand.
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerTemplate
+metadata:
+  name: navigation-github-push-template
+  namespace: tekton-pipelines
+spec:
+  params:
+    - name: git-url
+      description: Clone URL from the webhook payload (repository.clone_url).
+      default: https://github.com/khouloudby/Navigation.git
+    - name: git-revision
+      description: Commit SHA that was pushed (body.after).
+  resourcetemplates:
+    - apiVersion: tekton.dev/v1
+      kind: PipelineRun
+      metadata:
+        generateName: navigation-build-trigger-
+        namespace: tekton-pipelines
+      spec:
+        pipelineRef: { name: navigation-build-and-push }
+        taskRunTemplate:
+          # Same build identity as the manual pipelinerun.yaml -- the PipelineRun's Tasks (clone,
+          # Kaniko builds) still run as tekton-build-bot regardless of who/what created the
+          # PipelineRun object itself. The EventListener's own ServiceAccount (trigger-rbac.yaml)
+          # is a separate, narrower identity that only has permission to *create* PipelineRuns.
+          serviceAccountName: tekton-build-bot
+        params:
+          - name: git-url
+            value: $(tt.params.git-url)
+          - name: git-revision
+            value: $(tt.params.git-revision)
+          # Tagged with the real commit SHA (not :latest) so every build produces a unique,
+          # traceable image -- $(tt.params.git-revision) is body.after from the webhook payload
+          # (trigger-binding.yaml), i.e. the exact commit that triggered this run. This is also
+          # the tag task-update-gitops.yaml bumps the GitOps overlay to -- see pipeline-build-and-push.yaml.
+          - name: backend-image
+            value: registry.kube-system.svc.cluster.local/navigation-backend:$(tt.params.git-revision)
+          - name: frontend-image
+            value: registry.kube-system.svc.cluster.local/navigation-frontend:$(tt.params.git-revision)
+          - name: gitops-repo-url
+            value: https://github.com/khouloudby/Navigation.git
+        workspaces:
+          - name: source
+            persistentVolumeClaim: { claimName: navigation-source }
+          - name: gitops-source
+            persistentVolumeClaim: { claimName: navigation-gitops-source }

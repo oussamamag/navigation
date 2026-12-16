@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+  <!--
+    Anomaly detection (Phase 3D). NON-CRITICAL anomaly candidates flagged by explainable heuristics
+    over flight data, deduplicated by dedupe_key so re-scans are idempotent. Every candidate is born
+    NEW and carries its explanation (detail + metric). The review columns (review_status /
+    reviewed_by / reviewed_at / review_comment) capture the mandatory HUMAN review (SPEC §6.2):
+    detection never resolves its own flags — a human confirms or dismisses each one.
+  -->
+
+  <changeSet id="0016-anomalies" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE anomalies (
+        id             uuid PRIMARY KEY,
+        version        bigint,
+        created_at     timestamptz,
+        updated_at     timestamptz,
+        created_by     varchar(255),
+        updated_by     varchar(255),
+        type           varchar(32)  NOT NULL,
+        severity       varchar(16)  NOT NULL,
+        title          varchar(160) NOT NULL,
+        detail         varchar(1000) NOT NULL,
+        metric         varchar(400),
+        source_ref     varchar(64),
+        dedupe_key     varchar(160) NOT NULL UNIQUE,
+        detected_at    timestamptz  NOT NULL,
+        review_status  varchar(16)  NOT NULL,
+        reviewed_by    varchar(64),
+        reviewed_at    timestamptz,
+        review_comment varchar(1000)
+      );
+      CREATE INDEX idx_anomalies_review_status ON anomalies(review_status);
+      CREATE INDEX idx_anomalies_detected      ON anomalies(detected_at DESC);
+      CREATE INDEX idx_anomalies_type          ON anomalies(type, detected_at DESC);
+    ]]></sql>
+    <rollback><sql>DROP TABLE anomalies;</sql></rollback>
+  </changeSet>
+
+  <changeSet id="0016-anomalies-permissions" author="navigation">
+    <sql><![CDATA[
+      INSERT INTO permissions (id, version, created_at, created_by, code, description) VALUES
+        (gen_random_uuid(),0,now(),'system','ANOMALIES:READ','Read anomaly candidates'),
+        (gen_random_uuid(),0,now(),'system','ANOMALIES:REVIEW','Confirm / dismiss / re-scan anomaly candidates');
+
+      -- Reads are broad (quality/supervision visibility), same breadth as STATISTICS:READ (SPEC §8).
+      INSERT INTO role_permissions (role_id, permission_id)
+        SELECT r.id, p.id FROM roles r, permissions p
+        WHERE r.code IN ('SUPERVISEUR','ATC','PISTE','AIS','RH_FORMATION','QUALITE','CONSULTATION')
+          AND p.code = 'ANOMALIES:READ';
+
+      -- Human review is restricted to the validation-capable roles (SPEC §8: SUPERVISEUR validates
+      -- processes, QUALITE owns compliance/audit). ADMIN is covered by the global '*' wildcard.
+      INSERT INTO role_permissions (role_id, permission_id)
+        SELECT r.id, p.id FROM roles r, permissions p
+        WHERE r.code IN ('SUPERVISEUR','QUALITE')
+          AND p.code = 'ANOMALIES:REVIEW';
+    ]]></sql>
+    <rollback>
+      <sql>DELETE FROM role_permissions WHERE permission_id IN (SELECT id FROM permissions WHERE code LIKE 'ANOMALIES:%');</sql>
+      <sql>DELETE FROM permissions WHERE code LIKE 'ANOMALIES:%';</sql>
+    </rollback>
+  </changeSet>
+
+</databaseChangeLog>

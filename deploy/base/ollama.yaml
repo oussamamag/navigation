@@ -1,0 +1,63 @@
+# Local LLM for the AI assistant (mirrors docker-compose's "ai" profile) -- included by default so
+# the assistant works out of the box. For a real cloud deployment, consider pointing
+# NAVIGATION_AI_CHAT at "openai"/"anthropic" instead (configmap.yaml) and dropping this Deployment
+# to save the (fairly large) memory footprint -- see overlays/cloud/README.md.
+#
+# Models aren't baked into the image -- pull them once after the pod is Running (namespace depends
+# on the overlay: navigation-dev for minikube, navigation for cloud):
+#   kubectl exec -n <namespace> deploy/ollama -- ollama pull qwen2.5:0.5b
+#   kubectl exec -n <namespace> deploy/ollama -- ollama pull nomic-embed-text
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ollama
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ollama
+  template:
+    metadata:
+      labels:
+        app: ollama
+    spec:
+      containers:
+        - name: ollama
+          image: ollama/ollama:latest
+          ports:
+            - containerPort: 11434
+          volumeMounts:
+            - name: ollama-data
+              mountPath: /root/.ollama
+          readinessProbe:
+            tcpSocket: { port: 11434 }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 250m, memory: 1Gi }
+            limits: { cpu: "2", memory: 3Gi }
+      volumes:
+        - name: ollama-data
+          persistentVolumeClaim:
+            claimName: ollama-data
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ollama-data
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ollama
+spec:
+  selector:
+    app: ollama
+  ports:
+    - port: 11434
+      targetPort: 11434

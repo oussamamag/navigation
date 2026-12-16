@@ -1,0 +1,352 @@
+@if (loading()) {
+  <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+}
+
+@if (doc(); as d) {
+  <a routerLink="/ais" class="back"><mat-icon>arrow_back</mat-icon> Documentation</a>
+
+  <mat-card class="meta">
+    <div class="meta-main">
+      <mat-icon class="doc-icon">description</mat-icon>
+      <div>
+        <h1>{{ d.title }}</h1>
+        <div class="sub">
+          <span class="ais-badge" [class.other]="d.aisType === 'OTHER'">{{ d.aisType }}</span>
+          <span class="state-badge" [class]="stateClass(d.validationState)">
+            {{ stateLabels[d.validationState] }}
+          </span>
+          <span class="cat">{{ d.categoryName }}</span>
+          <span>· Déposé par {{ d.createdBy }} le {{ d.createdAt | date: 'dd/MM/yyyy' }}</span>
+        </div>
+        @if (d.aisType !== 'OTHER' || d.reference) {
+          <dl class="ais-meta">
+            @if (d.reference) { <div><dt>Référence</dt><dd>{{ d.reference }}</dd></div> }
+            @if (d.effectiveDate) { <div><dt>Date d’effet</dt><dd>{{ d.effectiveDate | date: 'dd/MM/yyyy' }}</dd></div> }
+            @if (d.expiryDate) { <div><dt>Expiration</dt><dd>{{ d.expiryDate | date: 'dd/MM/yyyy' }}</dd></div> }
+            @if (d.revision) { <div><dt>Révision</dt><dd>{{ d.revision }}</dd></div> }
+          </dl>
+        }
+        @if (d.description) { <p class="desc">{{ d.description }}</p> }
+        @if (d.tags.length) {
+          <mat-chip-set>
+            @for (t of d.tags; track t) { <mat-chip disableRipple>{{ t }}</mat-chip> }
+          </mat-chip-set>
+        }
+      </div>
+    </div>
+    <div class="meta-actions">
+      <button mat-stroked-button (click)="summarize()" [disabled]="summarizing()">
+        <mat-icon>auto_awesome</mat-icon> Résumer (IA)
+      </button>
+      <button mat-stroked-button (click)="extractKeyInfo()" [disabled]="extracting()">
+        <mat-icon>fact_check</mat-icon> Informations clés
+      </button>
+      @if (canDistribute) {
+        <button mat-stroked-button (click)="distribute()"><mat-icon>send</mat-icon> Distribuer</button>
+      }
+      @if (canUpdate) {
+        <button mat-stroked-button (click)="editMeta()"><mat-icon>edit</mat-icon> Modifier</button>
+      }
+      @if (canDelete) {
+        <button mat-icon-button color="warn" (click)="remove()" matTooltip="Supprimer">
+          <mat-icon>delete</mat-icon>
+        </button>
+      }
+    </div>
+  </mat-card>
+
+  @if (summarizing()) {
+    <mat-card class="summary-card">
+      <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+      <p class="summary-loading">Génération du résumé…</p>
+    </mat-card>
+  }
+  @if (summary(); as s) {
+    <mat-card class="summary-card">
+      <h2><mat-icon>auto_awesome</mat-icon> Résumé généré par IA</h2>
+      <p class="summary-text">{{ s.summary }}</p>
+      @if (s.unverified?.length) {
+        <p class="unverified">
+          <mat-icon>warning_amber</mat-icon>
+          <span>Chiffres à vérifier, absents du document : {{ s.unverified!.join(', ') }}</span>
+        </p>
+      }
+      @if (s.truncated) {
+        <p class="summary-note">Document tronqué pour le résumé (document volumineux).</p>
+      }
+      <p class="summary-provenance">Modèle : {{ s.provider }}/{{ s.model }} — à vérifier avant diffusion, comme toute réponse IA.</p>
+    </mat-card>
+  }
+
+  @if (extracting()) {
+    <mat-card class="summary-card">
+      <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+      <p class="summary-loading">Extraction des informations clés…</p>
+    </mat-card>
+  }
+  @if (keyInfo(); as k) {
+    <mat-card class="summary-card key-info-card">
+      <h2><mat-icon>fact_check</mat-icon> Informations clés (v{{ k.version }})</h2>
+      @if (k.items.length === 0) {
+        <p class="summary-text">Aucune information clé reconnue dans ce document.</p>
+      } @else {
+        @for (group of keyInfoGroups(); track group.category) {
+          <div class="key-info-group">
+            <h3>{{ group.category }}</h3>
+            <ul>
+              @for (item of group.items; track item.value) {
+                <li [matTooltip]="item.excerpt">
+                  <strong>{{ item.value }}</strong>
+                  <span class="key-info-excerpt">{{ item.excerpt }}</span>
+                </li>
+              }
+            </ul>
+          </div>
+        }
+      }
+      <p class="summary-provenance">
+        Extraction par règles (sans modèle de langage) : chaque valeur est citée avec l'extrait d'où elle vient.
+        À vérifier dans le document avant usage.
+      </p>
+    </mat-card>
+  }
+
+  @if (availableActions().length) {
+    <mat-card class="workflow">
+      <div class="workflow-head">
+        <div>
+          <h2>Workflow de validation</h2>
+          <p class="muted">
+            État actuel :
+            <span class="state-badge" [class]="stateClass(d.validationState)">
+              {{ stateLabels[d.validationState] }}
+            </span>
+          </p>
+        </div>
+        <div class="workflow-actions">
+          @for (a of availableActions(); track a.endpoint) {
+            <button
+              mat-flat-button
+              [color]="a.danger ? 'warn' : 'primary'"
+              (click)="runAction(a)"
+            >
+              <mat-icon>{{ a.icon }}</mat-icon> {{ a.label }}
+            </button>
+          }
+        </div>
+      </div>
+    </mat-card>
+  }
+
+  <mat-card class="versions">
+    <div class="versions-head">
+      <h2>Versions</h2>
+      @if (canUpdate) {
+        <button mat-flat-button color="primary" (click)="addVersion()">
+          <mat-icon>upload</mat-icon> Nouvelle version
+        </button>
+      }
+    </div>
+
+    <div class="table-scroll">
+      <table mat-table [dataSource]="d.versions" class="version-table">
+        <ng-container matColumnDef="version">
+          <th mat-header-cell *matHeaderCellDef>Version</th>
+          <td mat-cell *matCellDef="let v"><span class="vnum">v{{ v.versionNumber }}</span></td>
+        </ng-container>
+        <ng-container matColumnDef="file">
+          <th mat-header-cell *matHeaderCellDef>Fichier</th>
+          <td mat-cell *matCellDef="let v">{{ v.fileName }}</td>
+        </ng-container>
+        <ng-container matColumnDef="size">
+          <th mat-header-cell *matHeaderCellDef>Taille</th>
+          <td mat-cell *matCellDef="let v" class="muted">{{ fileSize(v.sizeBytes) }}</td>
+        </ng-container>
+        <ng-container matColumnDef="uploadedBy">
+          <th mat-header-cell *matHeaderCellDef>Par</th>
+          <td mat-cell *matCellDef="let v" class="muted">{{ v.uploadedBy }}</td>
+        </ng-container>
+        <ng-container matColumnDef="uploadedAt">
+          <th mat-header-cell *matHeaderCellDef>Date</th>
+          <td mat-cell *matCellDef="let v" class="muted">{{ v.uploadedAt | date: 'dd/MM/yyyy HH:mm' }}</td>
+        </ng-container>
+        <ng-container matColumnDef="note">
+          <th mat-header-cell *matHeaderCellDef>Note</th>
+          <td mat-cell *matCellDef="let v" class="muted">{{ v.note || '—' }}</td>
+        </ng-container>
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef class="actions-col"></th>
+          <td mat-cell *matCellDef="let v" class="actions-col">
+            <button mat-icon-button matTooltip="Télécharger" (click)="download(v.versionNumber, v.fileName)">
+              <mat-icon>download</mat-icon>
+            </button>
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="versionColumns"></tr>
+        <tr mat-row *matRowDef="let row; columns: versionColumns"></tr>
+      </table>
+    </div>
+  </mat-card>
+
+  @if (canViewReceipts) {
+    <mat-card class="receipts">
+      <div class="versions-head">
+        <h2>Accusés de lecture</h2>
+        <button mat-stroked-button (click)="loadReceipts()"><mat-icon>refresh</mat-icon> Actualiser</button>
+      </div>
+
+      @if (receipts(); as r) {
+        <p class="receipt-summary">
+          <strong>{{ r.readCount }} / {{ r.expectedCount }}</strong> destinataire(s) ont lu le document.
+        </p>
+
+        @if (r.recipients.length) {
+          <div class="table-scroll">
+            <table mat-table [dataSource]="r.recipients" class="version-table">
+              <ng-container matColumnDef="userLogin">
+                <th mat-header-cell *matHeaderCellDef>Destinataire</th>
+                <td mat-cell *matCellDef="let x">{{ x.userLogin }}</td>
+              </ng-container>
+              <ng-container matColumnDef="read">
+                <th mat-header-cell *matHeaderCellDef>Statut</th>
+                <td mat-cell *matCellDef="let x">
+                  @if (x.read) {
+                    <span class="read-yes"><mat-icon>check_circle</mat-icon> Lu</span>
+                  } @else {
+                    <span class="read-no"><mat-icon>schedule</mat-icon> Non lu</span>
+                  }
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="readAt">
+                <th mat-header-cell *matHeaderCellDef>Le</th>
+                <td mat-cell *matCellDef="let x" class="muted">
+                  {{ x.readAt ? (x.readAt | date: 'dd/MM/yyyy HH:mm') : '—' }}
+                </td>
+              </ng-container>
+              <tr mat-header-row *matHeaderRowDef="recipientColumns"></tr>
+              <tr mat-row *matRowDef="let row; columns: recipientColumns"></tr>
+            </table>
+          </div>
+        } @else {
+          <div class="navigation-empty"><mat-icon>outgoing_mail</mat-icon><p>Document non distribué.</p></div>
+        }
+
+        @if (r.unresolvedServiceTargets.length) {
+          <p class="muted svc-note">
+            Cibles « service » non résolues (utilisateurs non rattachés à un service) :
+            {{ r.unresolvedServiceTargets.join(', ') }}
+          </p>
+        }
+      }
+    </mat-card>
+
+    <mat-card class="receipts">
+      <div class="versions-head">
+        <h2>Historique des accès</h2>
+        <button mat-stroked-button (click)="loadAccessLog()"><mat-icon>refresh</mat-icon> Actualiser</button>
+      </div>
+      @if (accessLog().length) {
+        <div class="table-wrap">
+          <table mat-table [dataSource]="accessLog()">
+            <ng-container matColumnDef="username">
+              <th mat-header-cell *matHeaderCellDef>Utilisateur</th>
+              <td mat-cell *matCellDef="let x">{{ x.username }}</td>
+            </ng-container>
+            <ng-container matColumnDef="action">
+              <th mat-header-cell *matHeaderCellDef>Action</th>
+              <td mat-cell *matCellDef="let x">{{ x.action }}</td>
+            </ng-container>
+            <ng-container matColumnDef="versionNumber">
+              <th mat-header-cell *matHeaderCellDef>Version</th>
+              <td mat-cell *matCellDef="let x">{{ x.versionNumber ?? '—' }}</td>
+            </ng-container>
+            <ng-container matColumnDef="occurredAt">
+              <th mat-header-cell *matHeaderCellDef>Date</th>
+              <td mat-cell *matCellDef="let x">{{ x.occurredAt | date: 'dd/MM/yyyy HH:mm' }}</td>
+            </ng-container>
+            <tr mat-header-row *matHeaderRowDef="accessLogColumns"></tr>
+            <tr mat-row *matRowDef="let row; columns: accessLogColumns"></tr>
+          </table>
+        </div>
+      } @else {
+        <div class="navigation-empty"><mat-icon>visibility_off</mat-icon><p>Aucun accès enregistré pour l'instant.</p></div>
+      }
+    </mat-card>
+  }
+
+  <mat-card class="history">
+    <div class="versions-head">
+      <h2>Historique de validation</h2>
+      <button mat-stroked-button (click)="loadHistory()"><mat-icon>refresh</mat-icon> Actualiser</button>
+    </div>
+
+    @if (history().length) {
+      <ol class="timeline">
+        @for (s of history(); track s.id) {
+          <li class="timeline-item">
+            <span class="dot" [class]="stateClass(s.toState)"></span>
+            <div class="timeline-body">
+              <div class="timeline-line">
+                <span class="state-badge" [class]="stateClass(s.fromState)">{{ stateLabels[s.fromState] }}</span>
+                <mat-icon class="arrow">arrow_forward</mat-icon>
+                <span class="state-badge" [class]="stateClass(s.toState)">{{ stateLabels[s.toState] }}</span>
+              </div>
+              <div class="muted meta-row">
+                Par {{ s.actor }} · {{ s.decidedAt | date: 'dd/MM/yyyy HH:mm' }}
+              </div>
+              @if (s.comment) { <p class="comment">« {{ s.comment }} »</p> }
+            </div>
+          </li>
+        }
+      </ol>
+    } @else {
+      <div class="navigation-empty"><mat-icon>history</mat-icon><p>Aucune étape de validation.</p></div>
+    }
+  </mat-card>
+
+  @if (canValidate) {
+    <mat-card class="delegations">
+      <div class="versions-head">
+        <h2>Délégations de validation</h2>
+        <button mat-flat-button color="primary" (click)="addDelegation()">
+          <mat-icon>person_add</mat-icon> Déléguer
+        </button>
+      </div>
+
+      @if (delegations().length) {
+        <ul class="deleg-list">
+          @for (d2 of delegations(); track d2.id) {
+            <li class="deleg-item" [class.inactive]="!d2.active">
+              <mat-icon>{{ d2.active ? 'how_to_reg' : 'block' }}</mat-icon>
+              <div class="deleg-body">
+                <div>
+                  <strong>{{ d2.delegate }}</strong>
+                  <span class="muted"> · délégué par {{ d2.delegator }}</span>
+                  @if (d2.active) {
+                    <span class="deleg-tag active">Active</span>
+                  } @else if (d2.revokedAt) {
+                    <span class="deleg-tag">Révoquée</span>
+                  } @else {
+                    <span class="deleg-tag">Inactive</span>
+                  }
+                </div>
+                <div class="muted">
+                  Du {{ d2.fromDate | date: 'dd/MM/yyyy' }}
+                  @if (d2.toDate) { au {{ d2.toDate | date: 'dd/MM/yyyy' }} } @else { (sans fin) }
+                  @if (d2.note) { · {{ d2.note }} }
+                </div>
+              </div>
+              @if (!d2.revokedAt) {
+                <button mat-icon-button matTooltip="Révoquer" (click)="revokeDelegation(d2)">
+                  <mat-icon>delete</mat-icon>
+                </button>
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <div class="navigation-empty"><mat-icon>manage_accounts</mat-icon><p>Aucune délégation.</p></div>
+      }
+    </mat-card>
+  }
+}

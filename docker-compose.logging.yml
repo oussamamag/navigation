@@ -1,0 +1,47 @@
+# Journalisation centralisée (cahier §17 : ELK / OpenSearch). Usage :
+#   docker compose -f docker-compose.yml -f docker-compose.logging.yml --profile logging up -d
+# Tableau de bord : http://localhost:5601 (index navigation-logs-*)
+# Développement uniquement : pas de sécurité OpenSearch (DISABLE_SECURITY_PLUGIN=true).
+
+services:
+  backend:
+    environment:
+      SPRING_PROFILES_ACTIVE: docker,logstash
+      NAVIGATION_LOGGING_LOGSTASH_HOST: logstash
+
+  opensearch:
+    image: opensearchproject/opensearch:2.17.1
+    profiles: ["logging"]
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"
+      OPENSEARCH_JAVA_OPTS: "-Xms1g -Xmx1g"
+    ports:
+      - "9200:9200"
+    volumes:
+      - opensearch_data:/usr/share/opensearch/data
+
+  logstash:
+    image: opensearchproject/logstash-oss-with-opensearch-output-plugin:8.9.0
+    profiles: ["logging"]
+    depends_on:
+      - opensearch
+    volumes:
+      - ./infra/logging/logstash.conf:/usr/share/logstash/pipeline/logstash.conf:ro
+      - ./infra/logging/navigation-logs-template.json:/usr/share/logstash/templates/navigation-logs.json:ro
+    ports:
+      - "5000:5000"
+
+  opensearch-dashboards:
+    image: opensearchproject/opensearch-dashboards:2.17.1
+    profiles: ["logging"]
+    depends_on:
+      - opensearch
+    environment:
+      OPENSEARCH_HOSTS: '["http://opensearch:9200"]'
+      DISABLE_SECURITY_DASHBOARDS_PLUGIN: "true"
+    ports:
+      - "5601:5601"
+
+volumes:
+  opensearch_data:

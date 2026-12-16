@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+  <!-- Document validation workflow (Phase 3B): validation state on documents, multi-step approval
+       history and per-document / global validation delegation. The DOCUMENTS:VALIDATE permission
+       already exists (added in 0013-ais). Existing GED rows default to PUBLISHED so they remain
+       visible; new rows start in DRAFT (Hibernate sends the entity default explicitly). -->
+
+  <changeSet id="0014-documents-validation-state" author="navigation">
+    <sql><![CDATA[
+      ALTER TABLE documents ADD COLUMN validation_state varchar(20) NOT NULL DEFAULT 'PUBLISHED';
+      CREATE INDEX idx_documents_validation_state ON documents(validation_state);
+    ]]></sql>
+    <rollback>
+      <sql>DROP INDEX IF EXISTS idx_documents_validation_state;</sql>
+      <sql>ALTER TABLE documents DROP COLUMN validation_state;</sql>
+    </rollback>
+  </changeSet>
+
+  <changeSet id="0014-document-approval-steps" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE document_approval_steps (
+        id          uuid PRIMARY KEY,
+        version     bigint,
+        created_at  timestamptz,
+        updated_at  timestamptz,
+        created_by  varchar(255),
+        updated_by  varchar(255),
+        document_id uuid        NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+        from_state  varchar(20) NOT NULL,
+        to_state    varchar(20) NOT NULL,
+        action      varchar(20) NOT NULL,
+        actor       varchar(64) NOT NULL,
+        decided_at  timestamptz NOT NULL,
+        comment     varchar(1000)
+      );
+      CREATE INDEX idx_doc_approval_doc ON document_approval_steps(document_id, decided_at);
+    ]]></sql>
+    <rollback><sql>DROP TABLE document_approval_steps;</sql></rollback>
+  </changeSet>
+
+  <changeSet id="0014-validation-delegations" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE validation_delegations (
+        id          uuid PRIMARY KEY,
+        version     bigint,
+        created_at  timestamptz,
+        updated_at  timestamptz,
+        created_by  varchar(255),
+        updated_by  varchar(255),
+        document_id uuid        REFERENCES documents(id) ON DELETE CASCADE,
+        delegator   varchar(64) NOT NULL,
+        delegate    varchar(64) NOT NULL,
+        from_date   date        NOT NULL,
+        to_date     date,
+        revoked_at  timestamptz,
+        note        varchar(500)
+      );
+      CREATE INDEX idx_val_deleg_delegate ON validation_delegations(delegate);
+      CREATE INDEX idx_val_deleg_doc      ON validation_delegations(document_id);
+    ]]></sql>
+    <rollback><sql>DROP TABLE validation_delegations;</sql></rollback>
+  </changeSet>
+
+</databaseChangeLog>

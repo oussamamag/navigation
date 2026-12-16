@@ -1,0 +1,349 @@
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--navigation-text-2);
+  text-decoration: none;
+  font-size: 13px;
+  margin-bottom: 12px;
+
+  mat-icon { font-size: 18px; width: 18px; height: 18px; }
+  &:hover { color: var(--navigation-primary); }
+}
+
+.summary-card {
+  padding: 18px 22px;
+  margin-bottom: 16px;
+  border-left: 3px solid var(--navigation-primary);
+
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+    margin: 0 0 10px;
+  }
+  .summary-loading { color: var(--navigation-text-2); font-size: 13px; margin: 10px 0 0; }
+  .summary-text { white-space: pre-line; font-size: 13.5px; line-height: 1.6; margin: 0 0 10px; }
+  .summary-note { color: #b26a00; font-size: 12.5px; margin: 0 0 8px; }
+  .summary-provenance { color: var(--navigation-text-2); font-size: 11.5px; margin: 0; }
+}
+
+.meta {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 22px;
+  margin-bottom: 16px;
+}
+
+.meta-main {
+  display: flex;
+  gap: 16px;
+
+  .doc-icon {
+    font-size: 40px;
+    width: 40px;
+    height: 40px;
+    color: #2f6fed;
+    flex-shrink: 0;
+  }
+}
+
+h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--navigation-text);
+}
+
+.sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--navigation-text-2);
+}
+
+.cat {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--navigation-text-2);
+  background: rgba(148, 160, 184, 0.14);
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+
+.desc {
+  margin: 10px 0;
+  color: var(--navigation-text);
+  font-size: 14px;
+}
+
+.meta-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.versions {
+  padding: 0;
+  overflow: hidden;
+}
+
+.versions-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--navigation-border);
+
+  h2 { margin: 0; font-size: 16px; font-weight: 600; color: var(--navigation-text); }
+}
+
+.table-scroll { overflow-x: auto; }
+.version-table { width: 100%; }
+.vnum { font-weight: 700; color: var(--navigation-primary); }
+.muted { color: var(--navigation-text-2); }
+.actions-col { width: 56px; text-align: right; }
+
+.ais-badge {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #2f6fed;
+  background: rgba(47, 111, 237, 0.12);
+  border-radius: 6px;
+  padding: 2px 8px;
+
+  &.other {
+    color: var(--navigation-text-3);
+    background: rgba(148, 160, 184, 0.14);
+  }
+}
+
+.ais-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 12px 0 0;
+
+  div { display: flex; flex-direction: column; }
+  dt {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--navigation-text-3);
+  }
+  dd { margin: 0; font-size: 14px; color: var(--navigation-text); font-weight: 600; }
+}
+
+.receipts {
+  padding: 0;
+  overflow: hidden;
+  margin-top: 16px;
+}
+
+.receipt-summary {
+  padding: 14px 20px 0;
+  margin: 0;
+  font-size: 14px;
+  color: var(--navigation-text);
+}
+
+.svc-note {
+  padding: 0 20px 16px;
+  font-size: 12px;
+}
+
+.read-yes,
+.read-no {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+
+  mat-icon { font-size: 18px; width: 18px; height: 18px; }
+}
+.read-yes { color: var(--navigation-success, #1e9e6a); }
+.read-no { color: var(--navigation-text-2); }
+
+// --- validation state badge (shared by meta, workflow, timeline) -----------
+.state-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  border-radius: 999px;
+  padding: 2px 10px;
+  color: var(--navigation-text-2);
+  background: rgba(148, 160, 184, 0.16);
+
+  &.state-draft { color: #6b7280; background: rgba(107, 114, 128, 0.14); }
+  &.state-submitted { color: #2f6fed; background: rgba(47, 111, 237, 0.14); }
+  &.state-under-review { color: #b7791f; background: rgba(183, 121, 31, 0.16); }
+  &.state-approved { color: #1e9e6a; background: rgba(30, 158, 106, 0.16); }
+  &.state-rejected { color: #d64545; background: rgba(214, 69, 69, 0.14); }
+  &.state-published { color: #0b7285; background: rgba(11, 114, 133, 0.16); }
+  &.state-archived { color: #6b7280; background: rgba(107, 114, 128, 0.14); }
+}
+
+// --- workflow action bar ----------------------------------------------------
+.workflow {
+  padding: 16px 20px;
+  margin-bottom: 16px;
+}
+.workflow-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+
+  h2 { margin: 0; font-size: 16px; font-weight: 600; color: var(--navigation-text); }
+  p { margin: 4px 0 0; font-size: 13px; display: flex; align-items: center; gap: 8px; }
+}
+.workflow-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+// --- validation history timeline -------------------------------------------
+.history {
+  padding: 0;
+  overflow: hidden;
+  margin-top: 16px;
+}
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 12px 20px 16px;
+}
+.timeline-item {
+  display: flex;
+  gap: 12px;
+  padding: 8px 0;
+  position: relative;
+
+  .dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    margin-top: 4px;
+    flex-shrink: 0;
+    background: var(--navigation-text-3);
+
+    &.state-draft { background: #6b7280; }
+    &.state-submitted { background: #2f6fed; }
+    &.state-under-review { background: #b7791f; }
+    &.state-approved { background: #1e9e6a; }
+    &.state-rejected { background: #d64545; }
+    &.state-published { background: #0b7285; }
+    &.state-archived { background: #6b7280; }
+  }
+}
+.timeline-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  .arrow { font-size: 16px; width: 16px; height: 16px; color: var(--navigation-text-3); }
+}
+.meta-row { font-size: 12px; margin-top: 2px; }
+.comment {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-style: italic;
+  color: var(--navigation-text);
+}
+
+// --- delegations ------------------------------------------------------------
+.delegations {
+  padding: 0;
+  overflow: hidden;
+  margin-top: 16px;
+}
+.deleg-list {
+  list-style: none;
+  margin: 0;
+  padding: 8px 12px 12px;
+}
+.deleg-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--navigation-border);
+
+  &:last-child { border-bottom: none; }
+  &.inactive { opacity: 0.6; }
+
+  > mat-icon { color: var(--navigation-text-2); flex-shrink: 0; }
+  .deleg-body { flex: 1; min-width: 0; }
+}
+.deleg-tag {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-radius: 999px;
+  padding: 1px 8px;
+  margin-left: 8px;
+  color: var(--navigation-text-2);
+  background: rgba(148, 160, 184, 0.16);
+
+  &.active { color: #1e9e6a; background: rgba(30, 158, 106, 0.16); }
+}
+
+@media (max-width: 600px) {
+  .workflow-head { flex-direction: column; align-items: stretch; }
+  .workflow-actions button { width: 100%; }
+  .meta {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 16px;
+  }
+  .meta-main {
+    gap: 12px;
+  }
+  .meta-actions {
+    justify-content: flex-start;
+  }
+  .versions-head {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .versions-head button {
+    width: 100%;
+  }
+}
+
+/* SPEC §16.1 — informations clés, groupées par catégorie, chacune avec son extrait source. */
+.key-info-card {
+  .key-info-group { margin-bottom: 10px; }
+  h3 { font-size: 13px; font-weight: 600; margin: 8px 0 4px; }
+  ul { margin: 0; padding-left: 18px; }
+  li { font-size: 13px; line-height: 1.5; margin-bottom: 3px; }
+  .key-info-excerpt { display: block; color: var(--navigation-text-2); font-size: 12px; }
+}
+
+/* Contrôle des chiffres : valeurs de la réponse absentes des sources fournies au modèle. */
+.unverified {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin: 8px 0 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  background: rgba(240, 162, 59, 0.15);
+  color: inherit;
+  mat-icon { font-size: 18px; width: 18px; height: 18px; color: #b26a00; }
+}

@@ -1,0 +1,28 @@
+# GitOps entry point for the minikube overlay. As of 2026-11-06 (second pass) ArgoCD watches
+# THIS repo's own deploy/overlays/minikube directly -- single-repo GitOps, not a separate
+# navigation-gitops repo (see infra/argocd/README.md for why that earlier approach was reversed,
+# and infra/tekton/event-listener.yaml's CEL filter for how the webhook avoids re-triggering
+# itself on the commits update-gitops pushes back here).
+# Requires a repository credential registered in ArgoCD for this repo (done once via
+# `kubectl apply -f -` of a `repository`-typed Secret in the argocd namespace -- see README.md).
+# Apply with: kubectl apply -f navigation-app.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: navigation-minikube
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/khouloudby/Navigation.git
+    targetRevision: master
+    path: deploy/overlays/minikube
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: navigation-dev
+  syncPolicy:
+    automated:
+      prune: true # removes resources that are deleted from Git
+      selfHeal: true # reverts manual kubectl edits back to what Git says
+    syncOptions:
+      - CreateNamespace=true

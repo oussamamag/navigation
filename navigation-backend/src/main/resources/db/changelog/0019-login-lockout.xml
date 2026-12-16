@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+  <!-- Brute-force protection on login (found missing during manual security testing 2026-11-06):
+       repeated failed attempts never locked the account. Track failures and lock temporarily. -->
+
+  <changeSet id="0019-login-lockout" author="navigation">
+    <sql><![CDATA[
+      ALTER TABLE users ADD COLUMN failed_login_attempts integer NOT NULL DEFAULT 0;
+      ALTER TABLE users ADD COLUMN locked_until timestamptz;
+    ]]></sql>
+    <rollback>
+      <sql><![CDATA[
+        ALTER TABLE users DROP COLUMN failed_login_attempts;
+        ALTER TABLE users DROP COLUMN locked_until;
+      ]]></sql>
+    </rollback>
+  </changeSet>
+
+</databaseChangeLog>

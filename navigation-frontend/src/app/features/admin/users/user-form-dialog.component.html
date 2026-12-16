@@ -1,0 +1,50 @@
+<h2 mat-dialog-title>{{ isCreate ? 'Nouvel utilisateur' : 'Modifier l’utilisateur' }}</h2>
+
+<mat-dialog-content>
+  <form [formGroup]="form" class="user-form">
+    <mat-form-field appearance="outline">
+      <mat-label>Identifiant</mat-label>
+      <input matInput formControlName="username" />
+      @if (isCreate && form.controls.username.hasError('minlength')) {
+        <mat-error>3 caractères minimum</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>E-mail</mat-label>
+      <input matInput type="email" formControlName="email" />
+      @if (form.controls.email.hasError('email')) {
+        <mat-error>E-mail invalide</mat-error>
+      }
+    </mat-form-field>
+
+    @if (isCreate) {
+      <mat-form-field appearance="outline">
+        <mat-label>Mot de passe</mat-label>
+        <input matInput type="password" formControlName="password" autocomplete="new-password" />
+        @if (form.controls.password.hasError('minlength')) {
+          <mat-error>8 caractères minimum</mat-error>
+        }
+      </mat-form-field>
+    }
+
+    <mat-form-field appearance="outline">
+      <mat-label>Rôles</mat-label>
+      <mat-select formControlName="roleCodes" multiple>
+        @for (role of data.roles; track role.code) {
+          <mat-option [value]="role.code">{{ role.name }} ({{ role.code }})</mat-option>
+        }
+      </mat-select>
+      @if (submitted() && form.controls.roleCodes.hasError('required')) {
+        <mat-error>Au moins un rôle</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-slide-toggle formControlName="enabled">Compte actif</mat-slide-toggle>
+  </form>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button mat-dialog-close>Annuler</button>
+  <button mat-flat-button color="primary" (click)="save()">Enregistrer</button>
+</mat-dialog-actions>

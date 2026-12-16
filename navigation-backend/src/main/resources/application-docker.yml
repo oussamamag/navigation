@@ -1,0 +1,5 @@
+# Profile activated inside the Docker network (SPRING_PROFILES_ACTIVE=docker).
+# Service names resolve via the compose network.
+spring:
+  datasource:
+    url: jdbc:postgresql://postgres:5432/navigation

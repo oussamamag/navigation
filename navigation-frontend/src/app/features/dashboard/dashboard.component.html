@@ -1,0 +1,206 @@
+<app-page-header
+  title="Tableau de bord"
+  [subtitle]="username ? 'Bienvenue, ' + username : 'Vue d’ensemble'"
+>
+  @if (canViewSites) {
+    <mat-form-field appearance="outline" class="site-select" subscriptSizing="dynamic">
+      <mat-label>Station</mat-label>
+      <mat-select [ngModel]="selectedSiteId()" (ngModelChange)="onSiteChange($event)">
+        <mat-option value="">Toutes les stations</mat-option>
+        @for (s of sites(); track s.id) {
+          <mat-option [value]="s.id">{{ s.code }} — {{ s.name }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  }
+
+  <mat-button-toggle-group
+    class="range-toggle"
+    [ngModel]="selectedRange()"
+    (ngModelChange)="onRangeChange($event)"
+    hideSingleSelectionIndicator
+    aria-label="Période"
+  >
+    @for (r of ranges; track r) {
+      <mat-button-toggle [value]="r">{{ rangeLabels[r] }}</mat-button-toggle>
+    }
+  </mat-button-toggle-group>
+</app-page-header>
+
+@if (summary()?.workforceSiteScoped && summary()?.site; as site) {
+  <div class="scope-note">
+    <mat-icon>place</mat-icon>
+    <span>
+      Effectif restreint à la station <strong>{{ site.name }}</strong> — le trafic reste global
+      (toutes stations).
+    </span>
+  </div>
+}
+
+@if (firstLoad()) {
+  <h2 class="section-eyebrow">Indicateurs clés</h2>
+  <div class="grid" aria-hidden="true">
+    @for (i of skeletonTiles; track i) {
+      <mat-card class="tile skeleton">
+        <div class="tile-icon skeleton-block"></div>
+        <div class="tile-body">
+          <div class="skeleton-line skeleton-line--value"></div>
+          <div class="skeleton-line skeleton-line--label"></div>
+        </div>
+      </mat-card>
+    }
+  </div>
+  <h2 class="section-eyebrow">Analyse du trafic</h2>
+  <div class="charts" aria-hidden="true">
+    @for (i of skeletonCharts; track i) {
+      <mat-card class="chart-card skeleton">
+        <div class="skeleton-line skeleton-line--title"></div>
+        <div class="skeleton-block skeleton-block--chart"></div>
+      </mat-card>
+    }
+  </div>
+} @else if (error()) {
+  <mat-card class="state-card err">
+    <mat-icon>error</mat-icon>
+    <span>Impossible de charger le tableau de bord.</span>
+    <button mat-stroked-button (click)="load()">Réessayer</button>
+  </mat-card>
+} @else {
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+  }
+
+  <h2 class="section-eyebrow">Indicateurs clés</h2>
+  <div class="grid">
+    @for (t of tiles(); track t.label; let i = $index) {
+      <mat-card
+        class="tile"
+        [class.clickable]="t.route"
+        [routerLink]="t.route"
+        [attr.role]="t.route ? 'link' : null"
+        [style.border-left]="'4px solid ' + t.accent"
+        [style.background-image]="'linear-gradient(160deg, ' + t.accent + '1f, transparent 65%)'"
+        [style.animation-delay.ms]="i * 40"
+      >
+        <div
+          class="tile-icon"
+          [style.background]="t.accent"
+        >
+          <mat-icon>{{ t.icon }}</mat-icon>
+        </div>
+        <div class="tile-body">
+          <div class="tile-value">{{ t.value }}</div>
+          <div class="tile-label">{{ t.label }}</div>
+          <div class="tile-hint">{{ t.hint }}</div>
+          @if (t.trend; as trend) {
+            <div class="tile-trend" [class]="'trend-' + trend.direction">
+              <mat-icon>{{
+                trend.direction === 'up'
+                  ? 'arrow_upward'
+                  : trend.direction === 'down'
+                    ? 'arrow_downward'
+                    : 'remove'
+              }}</mat-icon>
+              <span>{{ trend.text }}</span>
+            </div>
+          }
+        </div>
+        @if (t.route) {
+          <mat-icon class="tile-go">chevron_right</mat-icon>
+        }
+      </mat-card>
+    }
+  </div>
+
+  @if (summary(); as s) {
+    @if (s.traffic.totalFlights === 0) {
+      <mat-card class="state-card empty">
+        <mat-icon>inbox</mat-icon>
+        <span>Aucun vol sur la période sélectionnée.</span>
+      </mat-card>
+    }
+
+    <h2 class="section-eyebrow">Notifications</h2>
+    <mat-card class="notifications-card" [style.animation-delay.ms]="tiles().length * 40">
+      @if (notifications().length === 0) {
+        <div class="state-card empty">
+          <mat-icon>notifications_none</mat-icon>
+          <span>Aucune notification récente.</span>
+        </div>
+      } @else {
+        <div class="notifications-list">
+          @for (n of notifications(); track n.kind + n.id) {
+            <a
+              class="notification-row"
+              [class.clickable]="n.route"
+              [routerLink]="n.route || null"
+            >
+              <div class="notification-icon" [style.background]="notificationAccent(n)">
+                <mat-icon>{{ notificationIcon(n) }}</mat-icon>
+              </div>
+              <div class="notification-body">
+                <div class="notification-title">{{ n.title }}</div>
+                <div class="notification-detail">{{ n.detail }}</div>
+              </div>
+              <div class="notification-time">{{ n.occurredAt | date: 'dd/MM HH:mm':'UTC' }}</div>
+            </a>
+          }
+        </div>
+      }
+    </mat-card>
+
+    <h2 class="section-eyebrow">Analyse du trafic</h2>
+    <div class="charts">
+      <mat-card
+        class="chart-card wide accent-blue"
+        [style.animation-delay.ms]="(tiles().length + 1) * 40"
+      >
+        <h3><mat-icon>trending_up</mat-icon>Évolution mensuelle du trafic</h3>
+        <app-column-chart [items]="s.traffic.monthly" />
+      </mat-card>
+      <mat-card
+        class="chart-card accent-green"
+        [style.animation-delay.ms]="(tiles().length + 2) * 40"
+      >
+        <h3><mat-icon>donut_small</mat-icon>Répartition par statut</h3>
+        <app-h-bars [items]="statusBars()" />
+      </mat-card>
+      <mat-card
+        class="chart-card accent-purple"
+        [style.animation-delay.ms]="(tiles().length + 3) * 40"
+      >
+        <h3><mat-icon>category</mat-icon>Vols par type d’appareil</h3>
+        <app-h-bars [items]="s.traffic.byAircraftType" />
+      </mat-card>
+    </div>
+  }
+}
+
+<mat-card class="status-card">
+  <div class="status-head">
+    <mat-icon>lan</mat-icon>
+    <span>État du backend</span>
+  </div>
+
+  @switch (backend().kind) {
+    @case ('loading') {
+      <div class="status-row">
+        <mat-spinner diameter="20"></mat-spinner>
+        <span>Connexion à l'API…</span>
+      </div>
+    }
+    @case ('ok') {
+      <div class="status-row ok">
+        <mat-icon>check_circle</mat-icon>
+        <span>Connecté — service <strong>{{ asOk(backend()).service }}</strong></span>
+      </div>
+      <div class="status-time">Horodatage serveur : {{ asOk(backend()).time }}</div>
+    }
+    @case ('error') {
+      <div class="status-row err">
+        <mat-icon>error</mat-icon>
+        <span>API injoignable. Démarrez le backend (voir README).</span>
+      </div>
+    }
+  }
+</mat-card>

@@ -1,0 +1,40 @@
+<h2 mat-dialog-title>Ajouter une visite médicale</h2>
+
+<mat-dialog-content>
+  <form [formGroup]="form" class="visit-form">
+    <div class="row">
+      <mat-form-field appearance="outline">
+        <mat-label>Date de la visite</mat-label>
+        <input matInput type="date" formControlName="visitDate" />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Examinateur</mat-label>
+        <input matInput formControlName="examiner" placeholder="Dr ..." />
+      </mat-form-field>
+    </div>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Résultat</mat-label>
+      <mat-select formControlName="result">
+        <mat-option value="APTE">Apte</mat-option>
+        <mat-option value="APTE_AVEC_RESTRICTION">Apte avec restriction</mat-option>
+        <mat-option value="INAPTE">Inapte</mat-option>
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Restrictions</mat-label>
+      <textarea matInput rows="2" formControlName="restrictions"></textarea>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Prochaine échéance</mat-label>
+      <input matInput type="date" formControlName="nextDueDate" />
+    </mat-form-field>
+  </form>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button mat-dialog-close>Annuler</button>
+  <button mat-flat-button color="primary" (click)="save()">Enregistrer</button>
+</mat-dialog-actions>

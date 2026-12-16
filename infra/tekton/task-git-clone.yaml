@@ -1,0 +1,44 @@
+# Minimal, self-contained git-clone Task (not pulled from Tekton Hub -- keeps the pipeline
+# dependency-free and reviewable in one place).
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: git-clone
+  namespace: tekton-pipelines
+spec:
+  params:
+    - name: url
+      type: string
+    - name: revision
+      type: string
+      default: master
+  workspaces:
+    - name: output
+  steps:
+    - name: clone
+      image: alpine/git:2.47.2
+      script: |
+        #!/bin/sh
+        set -eu
+        # `rm -rf dir/*` leaves dotfiles behind (e.g. a previous run's .git/) since the shell glob
+        # doesn't match them -- `find -delete` clears everything, dotfiles included, so a reused
+        # PVC-backed workspace (see pipelinerun.yaml) never trips "destination path already exists
+        # and is not an empty directory" on the next run.
+        find "$(workspaces.output.path)" -mindepth 1 -delete
+
+        # This host's upstream DNS has shown repeated transient slowness/failures resolving
+        # external hosts (observed: multi-second CoreDNS forwarder delays, occasional
+        # "Could not resolve host") -- retry a few times with a short backoff rather than failing
+        # the whole pipeline on what's usually a few-second blip.
+        attempt=1
+        until git clone --depth 1 --branch "$(params.revision)" "$(params.url)" "$(workspaces.output.path)"; do
+          if [ "$attempt" -ge 5 ]; then
+            echo "git clone failed after $attempt attempts" >&2
+            exit 1
+          fi
+          echo "git clone failed (attempt $attempt) -- retrying in $((attempt * 5))s..." >&2
+          sleep $((attempt * 5))
+          find "$(workspaces.output.path)" -mindepth 1 -delete
+          attempt=$((attempt + 1))
+        done
+        cd "$(workspaces.output.path)" && git log -1 --oneline

@@ -1,0 +1,10 @@
+# Local-only override (not meant to be committed): on this machine, Docker Desktop's WSL2
+# networking blackholes IPv6, and the nginx:alpine image's docker-entrypoint.d/10-listen-on-
+# ipv6-by-default.sh script hangs forever calling `apk manifest` while probing for it. Our
+# images already bake in the final nginx.conf at build time, so that runtime auto-patch script
+# serves no purpose here — bypass docker-entrypoint.sh entirely and exec nginx directly.
+services:
+  frontend:
+    entrypoint: ["nginx", "-g", "daemon off;"]
+  nginx:
+    entrypoint: ["nginx", "-g", "daemon off;"]

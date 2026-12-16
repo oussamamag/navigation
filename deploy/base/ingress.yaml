@@ -1,0 +1,27 @@
+# Single entrypoint fronting the SPA and the API -- same split as infra/nginx/nginx.conf (the
+# Docker Compose edge proxy): /api and /ws -> backend, everything else -> frontend. Overlays patch
+# the host (and TLS, for cloud) via kustomization.yaml patches.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: navigation
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "20m"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: navigation.local
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service: { name: backend, port: { number: 8085 } }
+          - path: /ws
+            pathType: Prefix
+            backend:
+              service: { name: backend, port: { number: 8085 } }
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: frontend, port: { number: 80 } }

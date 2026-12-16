@@ -1,0 +1,45 @@
+<h2 mat-dialog-title>Ajouter une formation</h2>
+
+<mat-dialog-content>
+  <form [formGroup]="form" class="training-form">
+    <mat-form-field appearance="outline">
+      <mat-label>Titre</mat-label>
+      <input matInput formControlName="title" />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Organisme</mat-label>
+      <input matInput formControlName="provider" />
+    </mat-form-field>
+
+    <div class="row">
+      <mat-form-field appearance="outline">
+        <mat-label>Date de réalisation</mat-label>
+        <input matInput type="date" formControlName="completionDate" />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Durée (heures)</mat-label>
+        <input matInput type="number" min="1" formControlName="durationHours" />
+      </mat-form-field>
+    </div>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Résultat</mat-label>
+      <mat-select formControlName="outcome">
+        <mat-option value="REUSSI">Réussi</mat-option>
+        <mat-option value="ECHEC">Échec</mat-option>
+        <mat-option value="EN_COURS">En cours</mat-option>
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Référence certificat</mat-label>
+      <input matInput formControlName="certificateReference" />
+    </mat-form-field>
+  </form>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button mat-dialog-close>Annuler</button>
+  <button mat-flat-button color="primary" (click)="save()">Enregistrer</button>
+</mat-dialog-actions>

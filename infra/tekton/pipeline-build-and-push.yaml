@@ -1,0 +1,83 @@
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: navigation-build-and-push
+  namespace: tekton-pipelines
+spec:
+  params:
+    - name: git-url
+      type: string
+    - name: git-revision
+      type: string
+      default: master
+    - name: backend-image
+      type: string
+    - name: frontend-image
+      type: string
+    # GitOps repo URL for task-update-gitops.yaml -- defaulted so the manual pipelinerun.yaml
+    # (which doesn't pass it) still validates. As of 2026-11-06 this is the SAME repo as git-url
+    # above (khouloudby/Navigation) -- the project moved back to a single repo, with Argo CD
+    # watching this repo's deploy/ folder directly (navigation-app.yaml at the repo root). See
+    # event-listener.yaml's CEL filter for how the webhook avoids re-triggering itself on the
+    # commits update-gitops pushes back here.
+    - name: gitops-repo-url
+      type: string
+      default: https://github.com/khouloudby/Navigation.git
+  workspaces:
+    - name: source
+    # Separate PVC from `source`, cloned on its own branch (GIT_BRANCH, default master) rather than
+    # reusing `source` -- `source` is checked out at the exact commit SHA being built (detached
+    # HEAD), which isn't something update-gitops could push from. Same remote repo, second clone.
+    - name: gitops-source
+  tasks:
+    - name: clone
+      taskRef: { name: git-clone }
+      params:
+        - name: url
+          value: $(params.git-url)
+        - name: revision
+          value: $(params.git-revision)
+      workspaces:
+        - { name: output, workspace: source }
+
+    # Gate: lints the frontend before its image gets built. The backend's equivalent gate
+    # (running the real test suite) lives inside Dockerfile.ci itself instead of a separate Task --
+    # see that file's comment -- because the backend test suite needs nothing Kaniko's build
+    # context doesn't already have. The frontend check runs as its own Task so a failure here
+    # blocks build-frontend without needing a second Dockerfile stage.
+    - name: run-frontend-checks
+      taskRef: { name: frontend-checks }
+      runAfter: ["clone"]
+      workspaces:
+        - { name: source, workspace: source }
+
+    - name: build-backend
+      taskRef: { name: kaniko-build }
+      runAfter: ["clone"]
+      params:
+        - { name: IMAGE, value: $(params.backend-image) }
+        - { name: DOCKERFILE, value: Dockerfile.ci }
+        - { name: CONTEXT, value: navigation-backend }
+      workspaces:
+        - { name: source, workspace: source }
+
+    - name: build-frontend
+      taskRef: { name: kaniko-build }
+      runAfter: ["run-frontend-checks"]
+      params:
+        - { name: IMAGE, value: $(params.frontend-image) }
+        - { name: DOCKERFILE, value: Dockerfile }
+        - { name: CONTEXT, value: navigation-frontend }
+      workspaces:
+        - { name: source, workspace: source }
+
+    # Only after BOTH images are actually pushed -- bumping the GitOps overlay to a tag whose
+    # image doesn't exist yet would make ArgoCD try to pull a nonexistent image.
+    - name: update-gitops
+      taskRef: { name: update-gitops }
+      runAfter: ["build-backend", "build-frontend"]
+      params:
+        - { name: GIT_REPO, value: $(params.gitops-repo-url) }
+        - { name: IMAGE_TAG, value: $(params.git-revision) }
+      workspaces:
+        - { name: source, workspace: gitops-source }

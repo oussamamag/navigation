@@ -1,0 +1,119 @@
+.date {
+  width: 150px;
+}
+
+.insight-card {
+  padding: 18px 22px;
+  margin-bottom: var(--navigation-gap);
+  border-left: 3px solid var(--navigation-primary);
+
+  h2 { margin: 0 0 8px; display: flex; align-items: center; gap: 8px; font-size: 15px; }
+  .insight-loading { color: var(--navigation-text-2); font-size: 13px; margin: 10px 0 0; }
+  .insight-text { white-space: pre-line; font-size: 13.5px; line-height: 1.6; margin: 0 0 10px; }
+  .insight-provenance { color: var(--navigation-text-2); font-size: 11.5px; margin: 0; }
+
+  &.insight-error {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--navigation-danger, #d32f2f);
+    border-left-color: var(--navigation-danger, #d32f2f);
+    font-size: 13px;
+  }
+}
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--navigation-gap);
+  margin-bottom: var(--navigation-gap);
+}
+
+.kpi {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 20px;
+}
+
+.kpi-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  flex-shrink: 0;
+
+  mat-icon { font-size: 24px; width: 24px; height: 24px; }
+}
+
+.kpi-value {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--navigation-text);
+  line-height: 1.1;
+}
+
+.kpi-label {
+  font-size: 13px;
+  color: var(--navigation-text-2);
+  margin-top: 2px;
+}
+
+.charts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--navigation-gap);
+}
+
+.chart-card {
+  padding: 18px 20px;
+  min-width: 0; // let charts shrink inside the grid track instead of overflowing
+  overflow: hidden;
+
+  &.wide {
+    grid-column: 1 / -1;
+  }
+
+  h2 {
+    margin: 0 0 16px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--navigation-text);
+  }
+}
+
+@media (max-width: 900px) {
+  .charts {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  // From/To fields share the row and grow to fill the stacked header.
+  .date {
+    flex: 1 1 130px;
+    width: auto;
+  }
+  .kpi {
+    padding: 14px 16px;
+  }
+  .chart-card {
+    padding: 14px 16px;
+  }
+}
+
+/* Contrôle des chiffres : valeurs de la réponse absentes des sources fournies au modèle. */
+.unverified {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin: 8px 0 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  background: rgba(240, 162, 59, 0.15);
+  color: inherit;
+  mat-icon { font-size: 18px; width: 18px; height: 18px; color: #b26a00; }
+}

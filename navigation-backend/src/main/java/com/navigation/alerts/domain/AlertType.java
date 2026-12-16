@@ -1,0 +1,16 @@
+package com.navigation.alerts.domain;
+
+/** Source/kind of an alert. */
+public enum AlertType {
+  CERT_EXPIRED,
+  CERT_EXPIRING,
+  FLIGHT_DELAYED,
+  FLIGHT_CANCELLED,
+  APRON_INCIDENT,
+  APRON_COORDINATION,
+  AIS_EXPIRING,
+  AIS_EXPIRED,
+  AIS_REVISION,
+  MEDICAL_VISIT_DUE,
+  DOCUMENT_RETENTION_DUE
+}

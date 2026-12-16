@@ -1,0 +1,83 @@
+.table-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.inbox-table {
+  width: 100%;
+}
+
+.clickable {
+  cursor: pointer;
+}
+
+.title-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  .doc-icon {
+    color: var(--navigation-text-3);
+    &.unread { color: #2f6fed; }
+  }
+  .title {
+    color: var(--navigation-text);
+    &.strong { font-weight: 700; }
+  }
+}
+
+.ais-badge {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #2f6fed;
+  background: rgba(47, 111, 237, 0.12);
+  border-radius: 6px;
+  padding: 2px 8px;
+
+  &.other {
+    color: var(--navigation-text-3);
+    background: rgba(148, 160, 184, 0.14);
+  }
+}
+
+.muted {
+  color: var(--navigation-text-2);
+}
+
+.actions-col {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.read-yes,
+.read-no {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+
+  mat-icon { font-size: 18px; width: 18px; height: 18px; }
+}
+.read-yes { color: var(--navigation-success, #1e9e6a); }
+.read-no { color: var(--navigation-text-2); }
+
+.unread-pill {
+  font-size: 12px;
+  font-weight: 700;
+  color: #2f6fed;
+  background: rgba(47, 111, 237, 0.12);
+  border-radius: 999px;
+  padding: 4px 12px;
+}
+
+@media (max-width: 600px) {
+  .actions-col button {
+    width: 100%;
+  }
+}

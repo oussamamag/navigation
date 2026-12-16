@@ -1,0 +1,120 @@
+<h2 mat-dialog-title>{{ isCreate ? 'Déposer un document' : 'Modifier le document' }}</h2>
+
+<mat-dialog-content>
+  <form [formGroup]="form" class="doc-form">
+    <mat-form-field appearance="outline">
+      <mat-label>Titre</mat-label>
+      <input matInput formControlName="title" />
+    </mat-form-field>
+
+    <div class="category-row">
+      <mat-form-field appearance="outline" class="category-field">
+        <mat-label>Catégorie</mat-label>
+        <mat-select formControlName="categoryCode">
+          @for (c of data.categories; track c.code) {
+            <mat-option [value]="c.code">{{ c.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <button
+        mat-stroked-button
+        type="button"
+        class="suggest-btn"
+        (click)="suggestCategory()"
+        [disabled]="classifying() || (isCreate && !file())"
+        matTooltip="Suggérer une catégorie à partir du contenu (IA) — vous décidez de l'appliquer"
+      >
+        <mat-icon>auto_awesome</mat-icon> Suggérer (IA)
+      </button>
+    </div>
+
+    @if (classifying()) {
+      <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+    }
+    @if (suggestion(); as s) {
+      <div class="suggestion-banner" [class.unrecognized]="!s.recognized">
+        <mat-icon>auto_awesome</mat-icon>
+        <div class="suggestion-body">
+          @if (s.recognized) {
+            <p class="suggestion-main">
+              Catégorie suggérée : <strong>{{ s.suggestedCategoryName }}</strong>
+            </p>
+          } @else {
+            <p class="suggestion-main">Aucune catégorie existante ne correspond clairement.</p>
+          }
+          <p class="suggestion-rationale">{{ s.rationale }}</p>
+        </div>
+        <div class="suggestion-actions">
+          @if (s.recognized) {
+            <button mat-button type="button" (click)="applySuggestion()">Appliquer</button>
+          }
+          <button mat-icon-button type="button" (click)="dismissSuggestion()" matTooltip="Ignorer">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+      </div>
+    }
+
+    <mat-form-field appearance="outline">
+      <mat-label>Description</mat-label>
+      <textarea matInput rows="2" formControlName="description"></textarea>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Étiquettes (séparées par des virgules)</mat-label>
+      <input matInput formControlName="tags" placeholder="twr, procédure" />
+    </mat-form-field>
+
+    <div class="ais-section">Typage AIS</div>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Type AIS</mat-label>
+      <mat-select formControlName="aisType">
+        @for (t of aisTypes; track t) {
+          <mat-option [value]="t">{{ t }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Référence</mat-label>
+      <input matInput formControlName="reference" placeholder="AIP GEN 1.1" />
+    </mat-form-field>
+
+    <div class="date-row">
+      <mat-form-field appearance="outline">
+        <mat-label>Date d’effet</mat-label>
+        <input matInput type="date" formControlName="effectiveDate" />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Date d’expiration</mat-label>
+        <input matInput type="date" formControlName="expiryDate" />
+      </mat-form-field>
+    </div>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Révision</mat-label>
+      <input matInput formControlName="revision" placeholder="Rev C" />
+    </mat-form-field>
+
+    @if (isCreate) {
+      <div class="file-row">
+        <button mat-stroked-button type="button" (click)="fileInput.click()">
+          <mat-icon>attach_file</mat-icon> Choisir un fichier
+        </button>
+        <span class="file-name">{{ file()?.name || 'Aucun fichier sélectionné' }}</span>
+        <input #fileInput type="file" hidden (change)="onFile($event)" />
+      </div>
+      @if (submitted() && !file()) {
+        <div class="file-error">Un fichier est requis.</div>
+      }
+    }
+  </form>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button mat-dialog-close>Annuler</button>
+  <button mat-flat-button color="primary" (click)="save()">
+    {{ isCreate ? 'Déposer' : 'Enregistrer' }}
+  </button>
+</mat-dialog-actions>

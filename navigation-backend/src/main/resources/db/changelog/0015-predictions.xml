@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+  <!--
+    AI predictions (Phase 3C). Advisory traffic / delay forecasting over historical flight data.
+    Each forecast persists one prediction_runs row: this IS the prediction traceability trail
+    (SPEC §6.2 rule 3 — results must stay traceable). Forecasts are advisory only; no schema here
+    represents an operational decision.
+  -->
+
+  <changeSet id="0015-prediction-runs" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE prediction_runs (
+        id            uuid PRIMARY KEY,
+        version       bigint,
+        created_at    timestamptz,
+        updated_at    timestamptz,
+        created_by    varchar(255),
+        updated_by    varchar(255),
+        type          varchar(16)  NOT NULL,
+        actor         varchar(64)  NOT NULL,
+        horizon_days  integer      NOT NULL,
+        lookback_days integer      NOT NULL,
+        airline_code  varchar(16),
+        airport_code  varchar(16),
+        method        varchar(200) NOT NULL,
+        summary       text
+      );
+      CREATE INDEX idx_prediction_runs_created ON prediction_runs(created_at DESC);
+      CREATE INDEX idx_prediction_runs_type    ON prediction_runs(type, created_at DESC);
+    ]]></sql>
+    <rollback>
+      <sql>DROP TABLE prediction_runs;</sql>
+    </rollback>
+  </changeSet>
+
+</databaseChangeLog>

@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Build & test backend
+        working-directory: navigation-backend
+        run: mvn -B verify
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: navigation-frontend/package-lock.json
+      - name: Install deps
+        working-directory: navigation-frontend
+        run: npm ci
+      - name: Lint
+        working-directory: navigation-frontend
+        run: npx ng lint
+      - name: Unit tests
+        working-directory: navigation-frontend
+        run: npx ng test --watch=false --browsers=ChromeHeadless
+      - name: Build
+        working-directory: navigation-frontend
+        run: npx ng build
+
+  images:
+    needs: [ backend, frontend ]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build backend image (self-contained)
+        run: docker build -f navigation-backend/Dockerfile.ci -t navigation-backend ./navigation-backend
+      - name: Build frontend image
+        run: docker build -t navigation-frontend ./navigation-frontend
+
+      # Automates the manual Trivy scan run during the 2026-11-03 session (see
+      # docs/DEPLOYMENT.md §7ter). Fails the build on any CRITICAL vulnerability — known findings
+      # as of that scan: 18 CRITICAL in the backend image, 1 CRITICAL in the frontend image, all
+      # with an available fix. This step is EXPECTED to fail red until those are upgraded; that's
+      # the point — surface the real problem in CI instead of only in an ad-hoc local scan.
+      - name: Scan backend image (Trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: navigation-backend
+          severity: CRITICAL
+          exit-code: "1"
+          format: table
+      - name: Scan frontend image (Trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: navigation-frontend
+          severity: CRITICAL
+          exit-code: "1"
+          format: table

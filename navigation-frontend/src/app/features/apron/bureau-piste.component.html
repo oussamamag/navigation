@@ -1,0 +1,151 @@
+<app-page-header title="Bureau de Piste" subtitle="Mouvements journaliers et journal de coordination (SPEC §8.2)">
+  <mat-form-field appearance="outline" class="date" subscriptSizing="dynamic">
+    <mat-label>Journée</mat-label>
+    <input matInput type="date" [(ngModel)]="date" (ngModelChange)="load()" />
+  </mat-form-field>
+  <button mat-stroked-button (click)="report()"><mat-icon>description</mat-icon> Rapport CSV</button>
+  <button mat-stroked-button (click)="reportPdf()"><mat-icon>picture_as_pdf</mat-icon> Rapport PDF</button>
+  <button mat-stroked-button (click)="reportExcel()"><mat-icon>table_view</mat-icon> Rapport Excel</button>
+  <button mat-stroked-button (click)="draftReport()" [disabled]="draftingReport()">
+    <mat-icon>auto_awesome</mat-icon> Brouillon (IA)
+  </button>
+</app-page-header>
+
+@if (loading()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+
+@if (draftingReport()) {
+  <mat-card class="ai-draft-card">
+    <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+    <p class="ai-draft-loading">Génération du brouillon…</p>
+  </mat-card>
+}
+@if (reportDraft(); as d) {
+  <mat-card class="ai-draft-card">
+    <div class="ai-draft-head">
+      <h2><mat-icon>auto_awesome</mat-icon> Brouillon généré par IA — {{ d.date }}</h2>
+      <button mat-icon-button (click)="closeReportDraft()" matTooltip="Fermer">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+    <p class="ai-draft-meta">
+      Fondé sur {{ d.movements }} mouvement(s) programmé(s) et {{ d.entryCount }} entrée(s) de journal.
+    </p>
+    <p class="ai-draft-text">{{ d.draft }}</p>
+    @if (d.unverified?.length) {
+      <p class="unverified">
+        <mat-icon>warning_amber</mat-icon>
+        <span>Chiffres à vérifier, absents des données du jour : {{ d.unverified!.join(', ') }}</span>
+      </p>
+    }
+    <p class="ai-draft-provenance">
+      Modèle : {{ d.provider }}/{{ d.model }} — brouillon à relire et compléter avant toute diffusion.
+    </p>
+  </mat-card>
+}
+
+<div class="layout">
+  @if (canSeeMovements) {
+    <mat-card class="movements">
+      <h2>Mouvements du jour <span class="badge">{{ movements().length }}</span></h2>
+      @if (movements().length === 0) {
+        <p class="none">Aucun mouvement programmé.</p>
+      } @else {
+        <ul class="mv-list">
+          @for (f of movements(); track f.id) {
+            <li role="button" tabindex="0" (click)="openFlight(f)" (keydown.enter)="openFlight(f)">
+              <span class="fn">{{ f.flightNumber }}</span>
+              <span class="route"><span class="mono">{{ f.originCode }}</span>→<span class="mono">{{ f.destinationCode }}</span></span>
+              <app-flight-status [status]="f.status" />
+            </li>
+          }
+        </ul>
+      }
+    </mat-card>
+  }
+
+  <mat-card class="journal">
+    <div class="journal-head">
+      <h2>Journal de coordination</h2>
+      <mat-form-field appearance="outline" class="cat-filter" subscriptSizing="dynamic">
+        <mat-label>Catégorie</mat-label>
+        <mat-select [(ngModel)]="filterCategory" (selectionChange)="load()">
+          <mat-option [value]="''">Toutes</mat-option>
+          @for (c of categories; track c) { <mat-option [value]="c">{{ c }}</mat-option> }
+        </mat-select>
+      </mat-form-field>
+    </div>
+
+    @if (canCreate) {
+      <div class="composer">
+        <mat-form-field appearance="outline" class="c-cat" subscriptSizing="dynamic">
+          <mat-label>Catégorie</mat-label>
+          <mat-select [(ngModel)]="category">
+            @for (c of categories; track c) { <mat-option [value]="c">{{ c }}</mat-option> }
+          </mat-select>
+        </mat-form-field>
+        @if (category === 'INCIDENT') {
+          <mat-form-field appearance="outline" class="c-sev" subscriptSizing="dynamic">
+            <mat-label>Gravité</mat-label>
+            <mat-select [(ngModel)]="severity">
+              <mat-option value="INFO">INFO</mat-option>
+              <mat-option value="WARNING">WARNING</mat-option>
+              <mat-option value="CRITICAL">CRITICAL</mat-option>
+            </mat-select>
+          </mat-form-field>
+        }
+        <mat-form-field appearance="outline" class="c-fn" subscriptSizing="dynamic">
+          <mat-label>Vol</mat-label>
+          <input matInput [(ngModel)]="flightNumber" placeholder="AF1234" />
+        </mat-form-field>
+        <input class="c-msg" [(ngModel)]="message" (keydown.enter)="add()" placeholder="Observation, coordination…" />
+        <button mat-flat-button color="primary" (click)="add()" [disabled]="!message.trim()"><mat-icon>add</mat-icon></button>
+      </div>
+    }
+
+    @if (entries().length === 0) {
+      <p class="none">Aucune entrée pour cette journée.</p>
+    } @else {
+      <ul class="entries">
+        @for (e of entries(); track e.id) {
+          <li>
+            <span class="cat" [class]="categoryClass(e.category)">{{ e.category }}</span>
+            <div class="body">
+              <div class="msg">
+                @if (e.severity !== 'INFO') { <span class="sev" [class.crit]="e.severity === 'CRITICAL'">{{ e.severity }}</span> }
+                {{ e.message }}
+                @if (e.flightNumber) { <span class="flight">{{ e.flightNumber }}</span> }
+              </div>
+              <div class="meta">
+                {{ e.occurredAt | date:'HH:mm':'UTC' }} · {{ e.loggedBy }}
+                @if (e.coordinationStatus) {
+                  · <span class="coord-tag" [class]="coordinationStatusClass(e)">{{ coordinationStatusLabel(e) }}</span>
+                }
+              </div>
+              @if (routingEntryId() === e.id) {
+                <div class="routing-form">
+                  <mat-form-field appearance="outline" class="r-target" subscriptSizing="dynamic">
+                    <mat-label>Service</mat-label>
+                    <mat-select [(ngModel)]="routeTarget">
+                      @for (t of coordinationTargets; track t) { <mat-option [value]="t">{{ t }}</mat-option> }
+                    </mat-select>
+                  </mat-form-field>
+                  <input class="r-note" [(ngModel)]="routeNote" placeholder="Note (optionnel)" />
+                  <button mat-flat-button color="primary" (click)="submitRouting(e)"><mat-icon>send</mat-icon> Router</button>
+                  <button mat-stroked-button (click)="cancelRouting()">Annuler</button>
+                </div>
+              }
+            </div>
+            @if (canRouteEntry(e) && routingEntryId() !== e.id) {
+              <button mat-icon-button (click)="openRouting(e)" matTooltip="Router vers un autre service">
+                <mat-icon>forward_to_inbox</mat-icon>
+              </button>
+            }
+            @if (canDelete) {
+              <button mat-icon-button (click)="remove(e)" matTooltip="Supprimer"><mat-icon>close</mat-icon></button>
+            }
+          </li>
+        }
+      </ul>
+    }
+  </mat-card>
+</div>

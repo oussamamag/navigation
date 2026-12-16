@@ -1,0 +1,138 @@
+<app-page-header title="Assistant IA" subtitle="Recherche et questions-réponses sur la documentation (SPEC §8.8)">
+  @if (info(); as i) {
+    <span class="provider" [title]="'Fournisseur LLM'">
+      <mat-icon>smart_toy</mat-icon> {{ i.provider }} · {{ i.model }}
+    </span>
+  }
+  <button
+    mat-icon-button
+    type="button"
+    matTooltip="Mes conversations"
+    [matMenuTriggerFor]="threadMenu"
+    [disabled]="busy"
+    (click)="loadThreads()"
+  >
+    <mat-icon>history</mat-icon>
+  </button>
+  <mat-menu #threadMenu="matMenu">
+    @for (t of threads(); track t.threadId) {
+      <button mat-menu-item type="button" (click)="open(t.threadId)">
+        <mat-icon>forum</mat-icon>
+        <span>{{ t.title }} · {{ t.exchanges }} échange(s) · {{ t.lastAt | date: 'dd/MM HH:mm' }}</span>
+      </button>
+    } @empty {
+      <button mat-menu-item type="button" disabled>Aucune conversation enregistrée</button>
+    }
+  </mat-menu>
+  @if (history().length > 0) {
+    <button
+      mat-icon-button
+      type="button"
+      matTooltip="Nouvelle conversation (l'assistant oublie les échanges précédents)"
+      [disabled]="busy"
+      (click)="clear()"
+    >
+      <mat-icon>delete_sweep</mat-icon>
+    </button>
+  }
+</app-page-header>
+
+<div class="assistant">
+  <div class="feed" #feed>
+    @if (history().length === 0) {
+      <div class="intro">
+        <mat-icon>auto_awesome</mat-icon>
+        <h2>Posez une question sur vos documents</h2>
+        <p>
+          Les réponses sont fondées sur la documentation déposée (GED) et citent leurs sources.
+          Vous pouvez poser des questions de suivi : l'assistant tient compte des derniers échanges.
+          L'assistant ne remplace pas une validation humaine.
+        </p>
+      </div>
+    }
+
+    @for (qa of history(); track $index) {
+      <div class="qa">
+        <div class="question">
+          <mat-icon>person</mat-icon><span>{{ qa.question }}</span>
+          @if (qa.synthesis) {
+            <span class="mode-tag" matTooltip="Synthèse élargie à travers plusieurs documents">
+              <mat-icon>merge_type</mat-icon> synthèse
+            </span>
+          }
+        </div>
+        <div class="answer" [class.error]="qa.error">
+          <mat-icon class="bot">smart_toy</mat-icon>
+          <div class="answer-body">
+            @if (qa.loading) {
+              <div class="thinking">
+                <span class="typing-dots"><i></i><i></i><i></i></span>
+                {{ thinkingLabel() }}
+              </div>
+            } @else if (qa.error) {
+              <div class="error-body">
+                <mat-icon class="error-icon">error_outline</mat-icon>
+                <span>{{ qa.errorMessage }}</span>
+                <button mat-stroked-button type="button" (click)="retry(qa)" [disabled]="busy">
+                  <mat-icon>refresh</mat-icon> Réessayer
+                </button>
+              </div>
+            } @else {
+              <p class="answer-text">{{ qa.answer }}@if (qa.streaming) {<span class="cursor" aria-hidden="true">▍</span>}</p>
+              @if (!qa.streaming && qa.unverified?.length) {
+                <p class="unverified">
+                  <mat-icon>warning_amber</mat-icon>
+                  <span>Chiffres à vérifier, absents des sources fournies : {{ qa.unverified!.join(', ') }}</span>
+                </p>
+              }
+              @if (!qa.streaming && qa.sources.length) {
+                <div class="sources">
+                  <span class="sources-label">Sources :</span>
+                  @for (s of qa.sources; track s.documentId) {
+                    <a class="source" [routerLink]="['/ais', s.documentId]">
+                      <mat-icon>description</mat-icon>{{ s.title }} (v{{ s.version }})
+                    </a>
+                  }
+                </div>
+              }
+            }
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+
+  <footer class="composer">
+    <button
+      mat-icon-button
+      type="button"
+      [class.active]="synthesisMode()"
+      (click)="synthesisMode.set(!synthesisMode())"
+      [disabled]="busy"
+      [matTooltip]="synthesisMode()
+        ? 'Mode synthèse activé — recherche élargie à travers plusieurs documents'
+        : 'Activer le mode synthèse (SPEC §8.8) — recherche élargie à travers plusieurs documents'"
+    >
+      <mat-icon>merge_type</mat-icon>
+    </button>
+    <input
+      #composerInput
+      [(ngModel)]="draft"
+      (keydown.enter)="ask()"
+      [disabled]="busy"
+      [placeholder]="synthesisMode()
+        ? 'Sujet à synthétiser à travers les documents…'
+        : 'Poser une question sur la documentation…'"
+      class="composer-input"
+    />
+    <button
+      mat-flat-button
+      color="primary"
+      (click)="ask()"
+      [disabled]="busy || !draft.trim()"
+      matTooltip="Envoyer (Entrée)"
+    >
+      <mat-icon>send</mat-icon>
+    </button>
+  </footer>
+</div>

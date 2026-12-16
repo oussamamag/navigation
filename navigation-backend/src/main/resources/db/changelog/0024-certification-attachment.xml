@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+  <!-- "Archivage des justificatifs" (SPEC §8.5) — one optional supporting document per
+       certification, stored via the existing DocumentStorage abstraction (ADR 0003). -->
+  <changeSet id="0024-certification-attachment" author="navigation">
+    <sql><![CDATA[
+      ALTER TABLE certifications
+        ADD COLUMN attachment_storage_key   varchar(64),
+        ADD COLUMN attachment_file_name     varchar(255),
+        ADD COLUMN attachment_content_type  varchar(120),
+        ADD COLUMN attachment_size_bytes    bigint;
+    ]]></sql>
+    <rollback>
+      <sql>
+        ALTER TABLE certifications
+          DROP COLUMN attachment_storage_key,
+          DROP COLUMN attachment_file_name,
+          DROP COLUMN attachment_content_type,
+          DROP COLUMN attachment_size_bytes;
+      </sql>
+    </rollback>
+  </changeSet>
+
+</databaseChangeLog>

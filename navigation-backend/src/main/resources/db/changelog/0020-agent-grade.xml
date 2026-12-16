@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+  <!-- SPEC §8.5 tracks job function and grade/rank as distinct attributes; job_function (0004)
+       conflated both. This adds grade alongside it, without touching existing data. -->
+  <changeSet id="0020-agent-grade" author="navigation">
+    <sql><![CDATA[
+      ALTER TABLE agents ADD COLUMN grade varchar(120);
+    ]]></sql>
+    <rollback>
+      <sql>ALTER TABLE agents DROP COLUMN grade;</sql>
+    </rollback>
+  </changeSet>
+
+</databaseChangeLog>

@@ -1,0 +1,61 @@
+# Receives the actual GitHub webhook POST and, once the signature checks out, fires
+# trigger-template.yaml to create a PipelineRun -- this is what makes "git push" start the
+# pipeline automatically instead of someone running `kubectl create -f pipelinerun.yaml` by hand.
+#
+# The `github` interceptor validates the `X-Hub-Signature-256` header against a shared secret
+# BEFORE the binding/template ever run, so an unauthenticated POST never creates a PipelineRun.
+# That secret is never committed here -- `secretRef` only names a Kubernetes Secret + key; the
+# Secret itself must be created out-of-band (same convention as serviceaccount.yaml's
+# github-creds), e.g.:
+#   kubectl create secret generic github-webhook-secret -n tekton-pipelines \
+#     --from-literal=secretToken=<a long random value -- this is what you also paste into
+#       GitHub's webhook "Secret" field, see docs/DEPLOYMENT.md>
+#
+# Anti-loop filter: since 2026-11-06 this repo is also its own GitOps repo (single-repo setup --
+# see task-update-gitops.yaml), so the commit that Task pushes back here would otherwise retrigger
+# this very same webhook forever. The "cel" interceptor below runs after "github" and drops any
+# push whose head commit was made by "tekton-build-bot" (the git user.name that Task's
+# commit-and-push step sets) before the binding/template ever fire for it.
+apiVersion: triggers.tekton.dev/v1beta1
+kind: EventListener
+metadata:
+  name: navigation-github-listener
+  namespace: tekton-pipelines
+spec:
+  serviceAccountName: tekton-triggers-bot
+  # Le listener doit tourner sur le nœud de contrôle : depuis le worker, l'API Kubernetes
+  # (10.96.0.1) est injoignable, et les interceptors (vérification HMAC) ne se chargent pas.
+  resources:
+    kubernetesResource:
+      # NodePort : ngrok joint directement le service (192.168.174.128:<nodePort>), sans
+      # « kubectl port-forward » manuel, qui tombait à chaque redémarrage du pod d'écoute.
+      # Chaque appel reste filtré par la signature HMAC (intercepteur github ci-dessous).
+      serviceType: NodePort
+      spec:
+        template:
+          spec:
+            nodeSelector:
+              kubernetes.io/hostname: khouloud-vmware-virtual-platform
+  triggers:
+    - name: github-push-trigger
+      interceptors:
+        - ref:
+            name: "github"
+          params:
+            - name: "secretRef"
+              value:
+                secretName: github-webhook-secret
+                secretKey: secretToken
+            - name: "eventTypes"
+              value: ["push"]
+        - ref:
+            name: "cel"
+          params:
+            - name: "filter"
+              # Un push dont le message de commit contient [skip ci] ne lance aucune build
+              # (ex. commit de documentation ou de configuration du déploiement).
+              value: "body.head_commit.committer.name != 'tekton-build-bot' && !body.head_commit.message.contains('[skip ci]')"
+      bindings:
+        - ref: navigation-github-push-binding
+      template:
+        ref: navigation-github-push-template

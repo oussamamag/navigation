@@ -1,0 +1,21 @@
+.user-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 360px;
+  padding-top: 8px;
+}
+
+mat-form-field {
+  width: 100%;
+}
+
+mat-slide-toggle {
+  margin: 4px 0 8px;
+}
+
+@media (max-width: 600px) {
+  .user-form {
+    min-width: 0;
+  }
+}

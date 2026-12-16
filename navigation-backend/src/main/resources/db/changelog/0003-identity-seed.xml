@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+  <!--
+    Reference data: the 8 roles (SPEC §2/§8) and a Phase-1 subset of permissions, plus the
+    role→permission grants. Extend the permission set + grants as each module lands. Users are
+    seeded separately (with encoded passwords) by DataInitializer. gen_random_uuid() needs the
+    pgcrypto extension from the baseline.
+  -->
+
+  <changeSet id="0003-seed-permissions" author="navigation">
+    <sql><![CDATA[
+      INSERT INTO permissions (id, version, created_at, created_by, code, description) VALUES
+        (gen_random_uuid(), 0, now(), 'system', '*',             'Global administrator access'),
+        (gen_random_uuid(), 0, now(), 'system', 'USERS:READ',    'Read users'),
+        (gen_random_uuid(), 0, now(), 'system', 'USERS:CREATE',  'Create users'),
+        (gen_random_uuid(), 0, now(), 'system', 'USERS:UPDATE',  'Update users'),
+        (gen_random_uuid(), 0, now(), 'system', 'USERS:DELETE',  'Delete users'),
+        (gen_random_uuid(), 0, now(), 'system', 'AGENTS:READ',   'Read agents'),
+        (gen_random_uuid(), 0, now(), 'system', 'AGENTS:CREATE', 'Create agents'),
+        (gen_random_uuid(), 0, now(), 'system', 'AGENTS:UPDATE', 'Update agents'),
+        (gen_random_uuid(), 0, now(), 'system', 'AGENTS:DELETE', 'Delete agents'),
+        (gen_random_uuid(), 0, now(), 'system', 'AGENTS:EXPORT', 'Export agents'),
+        (gen_random_uuid(), 0, now(), 'system', 'AUDIT:READ',    'Read audit log'),
+        (gen_random_uuid(), 0, now(), 'system', 'AUDIT:EXPORT',  'Export audit log');
+    ]]></sql>
+    <rollback><sql>DELETE FROM permissions;</sql></rollback>
+  </changeSet>
+
+  <changeSet id="0003-seed-roles" author="navigation">
+    <sql><![CDATA[
+      INSERT INTO roles (id, version, created_at, created_by, code, name) VALUES
+        (gen_random_uuid(), 0, now(), 'system', 'ADMIN',        'Administrateur'),
+        (gen_random_uuid(), 0, now(), 'system', 'SUPERVISEUR',  'Superviseur'),
+        (gen_random_uuid(), 0, now(), 'system', 'ATC',          'Contrôleur aérien'),
+        (gen_random_uuid(), 0, now(), 'system', 'PISTE',        'Agent bureau de piste'),
+        (gen_random_uuid(), 0, now(), 'system', 'AIS',          'Agent AIS'),
+        (gen_random_uuid(), 0, now(), 'system', 'RH_FORMATION', 'Responsable RH / Formation'),
+        (gen_random_uuid(), 0, now(), 'system', 'QUALITE',      'Responsable qualité / sécurité'),
+        (gen_random_uuid(), 0, now(), 'system', 'CONSULTATION', 'Consultation');
+    ]]></sql>
+    <rollback><sql>DELETE FROM roles;</sql></rollback>
+  </changeSet>
+
+  <changeSet id="0003-seed-role-permissions" author="navigation">
+    <sql><![CDATA[
+      INSERT INTO role_permissions (role_id, permission_id)
+        SELECT r.id, p.id FROM roles r, permissions p
+        WHERE r.code = 'ADMIN' AND p.code = '*';
+
+      INSERT INTO role_permissions (role_id, permission_id)
+        SELECT r.id, p.id FROM roles r, permissions p
+        WHERE r.code = 'SUPERVISEUR'
+          AND p.code IN ('USERS:READ','AGENTS:READ','AUDIT:READ','AUDIT:EXPORT');
+
+      INSERT INTO role_permissions (role_id, permission_id)
+        SELECT r.id, p.id FROM roles r, permissions p
+        WHERE r.code = 'ATC' AND p.code IN ('AGENTS:READ');
+
+      INSERT INTO role_permissions (role_id, permission_id)
+        SELECT r.id, p.id FROM roles r, permissions p
+        WHERE r.code = 'PISTE' AND p.code IN ('AGENTS:READ');
+
+      INSERT INTO role_permissions (role_id, permission_id)
+        SELECT r.id, p.id FROM roles r, permissions p
+        WHERE r.code = 'AIS' AND p.code IN ('AGENTS:READ');
+
+      INSERT INTO role_permissions (role_id, permission_id)
+        SELECT r.id, p.id FROM roles r, permissions p
+        WHERE r.code = 'RH_FORMATION'
+          AND p.code IN ('USERS:READ','AGENTS:READ','AGENTS:CREATE',
+                         'AGENTS:UPDATE','AGENTS:DELETE','AGENTS:EXPORT');
+
+      INSERT INTO role_permissions (role_id, permission_id)
+        SELECT r.id, p.id FROM roles r, permissions p
+        WHERE r.code = 'QUALITE'
+          AND p.code IN ('AGENTS:READ','AGENTS:EXPORT','AUDIT:READ','AUDIT:EXPORT');
+
+      INSERT INTO role_permissions (role_id, permission_id)
+        SELECT r.id, p.id FROM roles r, permissions p
+        WHERE r.code = 'CONSULTATION' AND p.code IN ('AGENTS:READ');
+    ]]></sql>
+    <rollback><sql>DELETE FROM role_permissions;</sql></rollback>
+  </changeSet>
+
+</databaseChangeLog>

@@ -1,0 +1,11 @@
+# Espace de travail partagé entre les tâches (clone puis build). Stockage : StorageClass local-path (par défaut).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: navigation-source
+  namespace: tekton-pipelines
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 2Gi

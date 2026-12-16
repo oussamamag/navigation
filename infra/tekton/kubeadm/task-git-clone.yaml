@@ -1,0 +1,41 @@
+# Clone du dépôt privé avec un jeton GitHub en lecture (secret github-creds : clés username et password).
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: git-clone
+  namespace: tekton-pipelines
+spec:
+  params:
+    - name: url
+      type: string
+    - name: revision
+      type: string
+      default: master
+  workspaces:
+    - name: output
+  steps:
+    - name: clone
+      image: alpine/git:2.47.2
+      env:
+        - name: GH_USER
+          valueFrom: { secretKeyRef: { name: github-creds, key: username } }
+        - name: GH_TOKEN
+          valueFrom: { secretKeyRef: { name: github-creds, key: password } }
+      script: |
+        set -eu
+        find "$(workspaces.output.path)" -mindepth 1 -delete
+        AUTH=$(printf '%s:%s' "$GH_USER" "$GH_TOKEN" | base64 | tr -d '\n')
+        attempt=1
+        # Fetch du commit demandé : fonctionne pour une branche (master) comme pour un SHA
+        # (le webhook transmet le SHA ; `git clone --branch` n'accepte que des noms de branche).
+        until { git init -q "$(workspaces.output.path)" && cd "$(workspaces.output.path)" && git remote add origin "$(params.url)" && git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH" fetch -q --depth 1 origin "$(params.revision)" && git checkout -q FETCH_HEAD; }; do
+          if [ "$attempt" -ge 5 ]; then
+            echo "git clone failed after $attempt attempts" >&2
+            exit 1
+          fi
+          echo "git clone failed (attempt $attempt) -- retrying in $((attempt * 5))s..." >&2
+          sleep $((attempt * 5))
+          find "$(workspaces.output.path)" -mindepth 1 -delete
+          attempt=$((attempt + 1))
+        done
+        cd "$(workspaces.output.path)" && git log -1 --oneline

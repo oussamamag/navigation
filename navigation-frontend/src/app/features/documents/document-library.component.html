@@ -1,0 +1,147 @@
+<app-page-header title="Documentation" subtitle="Gestion électronique documentaire — AIS & procédures (SPEC §8.6)">
+  @if (canCreate) {
+    <button mat-flat-button color="primary" (click)="upload()">
+      <mat-icon>upload_file</mat-icon> Déposer
+    </button>
+  }
+</app-page-header>
+
+<mat-card class="table-card">
+  <div class="toolbar">
+    <mat-form-field appearance="outline" class="search" subscriptSizing="dynamic">
+      <mat-icon matPrefix>search</mat-icon>
+      <mat-label>Rechercher</mat-label>
+      <input matInput (input)="onQuery($any($event.target).value)" placeholder="titre, description" />
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="category" subscriptSizing="dynamic">
+      <mat-label>Catégorie</mat-label>
+      <mat-select (selectionChange)="onCategory($event.value)" value="">
+        <mat-option value="">Toutes</mat-option>
+        @for (c of categories(); track c.code) {
+          <mat-option [value]="c.code">{{ c.name }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="category" subscriptSizing="dynamic">
+      <mat-label>Type AIS</mat-label>
+      <mat-select (selectionChange)="onAisType($event.value)" value="">
+        <mat-option value="">Tous</mat-option>
+        @for (t of aisTypes; track t) {
+          <mat-option [value]="t">{{ t }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="category" subscriptSizing="dynamic">
+      <mat-label>État</mat-label>
+      <mat-select (selectionChange)="onValidationState($event.value)" value="">
+        <mat-option value="">Tous</mat-option>
+        @for (s of validationStates; track s) {
+          <mat-option [value]="s">{{ stateLabels[s] }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  </div>
+
+  <div class="toolbar date-toolbar">
+    <mat-form-field appearance="outline" class="category" subscriptSizing="dynamic">
+      <mat-label>Filtrer par date de</mat-label>
+      <mat-select [(ngModel)]="dateField" (selectionChange)="onDateField($event.value)">
+        <mat-option value="created">Création</mat-option>
+        <mat-option value="published">Publication</mat-option>
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="category" subscriptSizing="dynamic">
+      <mat-label>Du</mat-label>
+      <input matInput type="date" [ngModel]="dateFrom" (ngModelChange)="onDateFrom($event)" />
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="category" subscriptSizing="dynamic">
+      <mat-label>Au</mat-label>
+      <input matInput type="date" [ngModel]="dateTo" (ngModelChange)="onDateTo($event)" />
+    </mat-form-field>
+    <mat-checkbox [ngModel]="includeArchived" (ngModelChange)="onIncludeArchived($event)">
+      Inclure les documents archivés
+    </mat-checkbox>
+  </div>
+
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+  }
+
+  <div class="table-scroll">
+    <table mat-table [dataSource]="docs()" class="docs-table">
+      <ng-container matColumnDef="title">
+        <th mat-header-cell *matHeaderCellDef>Titre</th>
+        <td mat-cell *matCellDef="let d">
+          <div class="title-cell">
+            <mat-icon class="doc-icon">description</mat-icon>
+            <div>
+              <div class="title">{{ d.title }}</div>
+              @if (d.description) { <div class="desc">{{ d.description }}</div> }
+            </div>
+          </div>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="aisType">
+        <th mat-header-cell *matHeaderCellDef>Type</th>
+        <td mat-cell *matCellDef="let d">
+          <span class="ais-badge" [class.other]="d.aisType === 'OTHER'">{{ d.aisType }}</span>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="state">
+        <th mat-header-cell *matHeaderCellDef>État</th>
+        <td mat-cell *matCellDef="let d">
+          <span class="state-badge" [class]="stateClass(d.validationState)">
+            {{ stateLabel(d.validationState) }}
+          </span>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="reference">
+        <th mat-header-cell *matHeaderCellDef>Référence</th>
+        <td mat-cell *matCellDef="let d" class="muted">{{ d.reference || '—' }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="effective">
+        <th mat-header-cell *matHeaderCellDef>Effet</th>
+        <td mat-cell *matCellDef="let d" class="muted">
+          {{ d.effectiveDate ? (d.effectiveDate | date: 'dd/MM/yyyy') : '—' }}
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="expiry">
+        <th mat-header-cell *matHeaderCellDef>Expiration</th>
+        <td mat-cell *matCellDef="let d" class="muted">
+          {{ d.expiryDate ? (d.expiryDate | date: 'dd/MM/yyyy') : '—' }}
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="revision">
+        <th mat-header-cell *matHeaderCellDef>Rév.</th>
+        <td mat-cell *matCellDef="let d" class="muted">{{ d.revision || '—' }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="versions">
+        <th mat-header-cell *matHeaderCellDef>Versions</th>
+        <td mat-cell *matCellDef="let d" class="muted">v{{ d.latestVersion }} · {{ d.versionCount }} au total</td>
+      </ng-container>
+
+      <ng-container matColumnDef="actions">
+        <th mat-header-cell *matHeaderCellDef class="actions-col"></th>
+        <td mat-cell *matCellDef="let d" class="actions-col">
+          <button mat-icon-button matTooltip="Télécharger" (click)="downloadLatest(d, $event)">
+            <mat-icon>download</mat-icon>
+          </button>
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns" class="clickable" (click)="open(row)"></tr>
+    </table>
+  </div>
+
+  @if (!loading() && docs().length === 0) {
+    <div class="navigation-empty"><mat-icon>folder_open</mat-icon><p>Aucun document.</p></div>
+  }
+</mat-card>

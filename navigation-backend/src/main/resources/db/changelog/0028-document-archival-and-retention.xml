@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+  <!--
+    Document archival + retention, and advanced (full-text + date-range) search
+    (cahier des charges §8.3/§8.6 "gestion documentaire" — archivage + recherche avancée):
+
+      1) ValidationState gains ARCHIVED (reachable from PUBLISHED/REJECTED) — no new column, the
+         existing validation_state varchar already accepts any enum value, and the enum constraint
+         (if any) lives in Java, not the DB.
+      2) content_text: plain text extracted by Tika, written by DocumentIndexer (com.navigation.ai)
+         right after it (re)indexes a document for RAG — reused rather than re-extracted.
+      3) search_vector: GENERATED STORED tsvector over title + description + content_text, so
+         full-text search is a plain indexed column read, not a per-query extraction. The two-arg
+         to_tsvector(regconfig, text) form is IMMUTABLE (the one-arg form isn't, because it reads
+         the session's default config), so it's legal in both a generated column and its index.
+      4) alert_settings.document_retention_days: admin-configurable retention window (Administration
+         module, SPEC §3.11/§9.3) read by AlertGenerator every scan, same convention as the other
+         thresholds on this table.
+  -->
+
+  <changeSet id="0028-documents-content-and-search-vector" author="navigation">
+    <sql><![CDATA[
+      ALTER TABLE documents ADD COLUMN content_text text;
+      ALTER TABLE documents ADD COLUMN search_vector tsvector
+        GENERATED ALWAYS AS (
+          to_tsvector('french',
+            coalesce(title, '') || ' ' || coalesce(description, '') || ' ' || coalesce(content_text, ''))
+        ) STORED;
+      CREATE INDEX idx_documents_search_vector ON documents USING gin (search_vector);
+    ]]></sql>
+    <rollback>
+      <sql>DROP INDEX IF EXISTS idx_documents_search_vector;</sql>
+      <sql>ALTER TABLE documents DROP COLUMN search_vector;</sql>
+      <sql>ALTER TABLE documents DROP COLUMN content_text;</sql>
+    </rollback>
+  </changeSet>
+
+  <changeSet id="0028-alert-settings-document-retention" author="navigation">
+    <sql><![CDATA[
+      ALTER TABLE alert_settings ADD COLUMN document_retention_days integer NOT NULL DEFAULT 1095;
+    ]]></sql>
+    <rollback>
+      <sql>ALTER TABLE alert_settings DROP COLUMN document_retention_days;</sql>
+    </rollback>
+  </changeSet>
+
+</databaseChangeLog>

@@ -1,0 +1,135 @@
+<div class="login-shell">
+  <section class="login-visual" aria-hidden="true">
+    <div class="visual-bg">
+      <svg class="radar" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="200" cy="200" r="80" />
+        <circle cx="200" cy="200" r="140" />
+        <circle cx="200" cy="200" r="200" />
+      </svg>
+      <svg class="flight-path" viewBox="0 0 500 300" xmlns="http://www.w3.org/2000/svg">
+        <path id="route" d="M -20 220 C 120 60, 320 260, 520 40" />
+        <circle class="plane" r="4">
+          <animateMotion dur="9s" repeatCount="indefinite" rotate="auto">
+            <mpath href="#route" />
+          </animateMotion>
+        </circle>
+      </svg>
+      <div class="dot-grid"></div>
+    </div>
+
+    <div class="visual-content">
+      <div class="visual-brand">
+        <mat-icon>flight_takeoff</mat-icon>
+        <span>Navigation</span>
+      </div>
+
+      <h1>Plateforme intégrée d’assistance<br />à la navigation aérienne</h1>
+      <p class="visual-tagline">
+        Un environnement unique pour le suivi opérationnel, la documentation, les certifications
+        et la communication entre services.
+      </p>
+
+      <ul class="visual-features">
+        <li>
+          <mat-icon>bolt</mat-icon>
+          <span>Suivi opérationnel en temps réel</span>
+        </li>
+        <li>
+          <mat-icon>verified_user</mat-icon>
+          <span>Sécurité, traçabilité et conformité</span>
+        </li>
+        <li>
+          <mat-icon>smart_toy</mat-icon>
+          <span>Assistant IA documentaire gouverné</span>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="login-panel">
+    <div class="panel-inner">
+      @if (loading()) {
+        <mat-progress-bar mode="indeterminate" class="panel-progress"></mat-progress-bar>
+      }
+
+      <div class="brand">
+        <mat-icon>flight_takeoff</mat-icon>
+        <div>
+          <div class="brand-name">Navigation</div>
+          <div class="brand-sub">Assistance à la Navigation Aérienne</div>
+        </div>
+      </div>
+
+      @if (step() === 'credentials') {
+        <h2>Bon retour</h2>
+        <p class="panel-hint">Connectez-vous pour accéder à votre espace opérationnel.</p>
+
+        <form [formGroup]="form" (ngSubmit)="submit()">
+          <mat-form-field appearance="outline">
+            <mat-label>Identifiant</mat-label>
+            <input matInput formControlName="username" autocomplete="username" />
+            <mat-icon matSuffix>person</mat-icon>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Mot de passe</mat-label>
+            <input
+              matInput
+              [type]="hide() ? 'password' : 'text'"
+              formControlName="password"
+              autocomplete="current-password"
+            />
+            <button
+              mat-icon-button
+              matSuffix
+              type="button"
+              (click)="hide.set(!hide())"
+              [attr.aria-label]="hide() ? 'Afficher le mot de passe' : 'Masquer le mot de passe'"
+            >
+              <mat-icon>{{ hide() ? 'visibility' : 'visibility_off' }}</mat-icon>
+            </button>
+          </mat-form-field>
+
+          @if (error()) {
+            <div class="error"><mat-icon>error</mat-icon><span>{{ error() }}</span></div>
+          }
+
+          <button mat-flat-button color="primary" type="submit" [disabled]="loading()">
+            Se connecter
+          </button>
+        </form>
+      } @else {
+        <!-- SPEC §9.1 MFA step 2: password already accepted, a valid TOTP code is now required. -->
+        <h2>Double authentification</h2>
+        <p class="panel-hint">
+          Saisissez le code à 6 chiffres généré par votre application d'authentification.
+        </p>
+
+        <form [formGroup]="mfaForm" (ngSubmit)="submitMfaCode()">
+          <mat-form-field appearance="outline">
+            <mat-label>Code de vérification</mat-label>
+            <input
+              matInput
+              formControlName="code"
+              inputmode="numeric"
+              maxlength="6"
+              autocomplete="one-time-code"
+            />
+            <mat-icon matSuffix>security</mat-icon>
+          </mat-form-field>
+
+          @if (error()) {
+            <div class="error"><mat-icon>error</mat-icon><span>{{ error() }}</span></div>
+          }
+
+          <button mat-flat-button color="primary" type="submit" [disabled]="loading()">
+            Vérifier
+          </button>
+          <button mat-button type="button" [disabled]="loading()" (click)="backToCredentials()">
+            Retour
+          </button>
+        </form>
+      }
+    </div>
+  </section>
+</div>

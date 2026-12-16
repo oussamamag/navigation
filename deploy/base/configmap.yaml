@@ -1,0 +1,20 @@
+# Non-secret backend config. Mirrors docker-compose.yml's "backend" service environment —
+# keep the two in sync. Secrets (DB password, JWT secret) live in secret.yaml instead.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-config
+data:
+  SPRING_PROFILES_ACTIVE: "docker"
+  # "postgres" / "ollama" below are the in-cluster Service names (see postgres.yaml, ollama.yaml) —
+  # same pattern as the Docker Compose network, so application-docker.yml needs no changes.
+  NAVIGATION_DB_URL: "jdbc:postgresql://postgres:5432/navigation"
+  NAVIGATION_DB_USER: "navigation"
+  NAVIGATION_AI_CHAT: "ollama"
+  NAVIGATION_AI_EMBEDDING: "ollama"
+  OLLAMA_BASE_URL: "http://ollama:11434"
+  OLLAMA_CHAT_MODEL: "qwen2.5:0.5b"
+  OLLAMA_EMBED_MODEL: "nomic-embed-text"
+  # Creates the pgvector store schema on boot (the DB image ships pgvector). 768 = nomic-embed-text.
+  NAVIGATION_VECTOR_INIT: "true"
+  NAVIGATION_VECTOR_DIMS: "768"

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+  <!-- Internal chat: rooms, membership and messages (Phase 1E). -->
+
+  <changeSet id="0006-chat-rooms" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE chat_rooms (
+        id         uuid PRIMARY KEY,
+        version    bigint,
+        created_at timestamptz,
+        updated_at timestamptz,
+        created_by varchar(255),
+        updated_by varchar(255),
+        name       varchar(120) NOT NULL,
+        type       varchar(16)  NOT NULL
+      );
+      CREATE TABLE chat_room_members (
+        room_id uuid NOT NULL REFERENCES chat_rooms(id) ON DELETE CASCADE,
+        user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        PRIMARY KEY (room_id, user_id)
+      );
+    ]]></sql>
+    <rollback>
+      <sql>DROP TABLE chat_room_members;</sql>
+      <sql>DROP TABLE chat_rooms;</sql>
+    </rollback>
+  </changeSet>
+
+  <changeSet id="0006-messages" author="navigation">
+    <sql><![CDATA[
+      CREATE TABLE messages (
+        id         uuid PRIMARY KEY,
+        version    bigint,
+        created_at timestamptz,
+        updated_at timestamptz,
+        created_by varchar(255),
+        updated_by varchar(255),
+        room_id    uuid NOT NULL REFERENCES chat_rooms(id) ON DELETE CASCADE,
+        sender     varchar(64)   NOT NULL,
+        content    varchar(4000) NOT NULL,
+        pinned     boolean       NOT NULL
+      );
+      CREATE INDEX idx_messages_room ON messages(room_id, created_at);
+    ]]></sql>
+    <rollback><sql>DROP TABLE messages;</sql></rollback>
+  </changeSet>
+
+</databaseChangeLog>

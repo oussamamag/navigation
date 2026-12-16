@@ -1,0 +1,33 @@
+# Self-contained multi-stage build (used in CI where Maven Central is reachable).
+# Locally behind a restrictive network, use the default Dockerfile with a pre-built jar instead.
+FROM maven:3.9-eclipse-temurin-21 AS build
+WORKDIR /app
+# dependency:go-offline makes hundreds of individual HTTP requests to Maven Central over several
+# minutes; on a flaky network even a 99.5%-reliable connection will likely drop at least one of
+# them. -Dmaven.wagon.http.retryHandler.count retries the one failed *request*, not the whole
+# multi-minute build -- much cheaper than restarting dependency resolution from scratch.
+ENV MAVEN_OPTS="-Dmaven.wagon.http.retryHandler.count=5 -Dmaven.wagon.httpconnectionManager.ttlSeconds=120"
+COPY pom.xml .
+RUN mvn -q -B dependency:go-offline
+COPY src ./src
+# Actually run the test suite as part of the CI build -- a failing test must block the image from
+# ever being built/pushed. This is safe to do inside the container build (no live Postgres/other
+# service needed): every class under src/test/java is either a pure Mockito unit test
+# (@ExtendWith(MockitoExtension.class)) or a narrow Spring context test that wires only mocked
+# beans (@ExtendWith(SpringExtension.class) + a hand-built @Configuration, e.g.
+# DashboardControllerAuthzTest) -- none of them load a full @SpringBootTest context or touch a
+# real DataSource. The Testcontainers deps in pom.xml are currently unused by any test, so there's
+# no Docker-in-Docker requirement here. `verify` (not just `package`) so this also gates any future
+# failsafe-bound integration test without needing another Dockerfile edit.
+RUN mvn -q -B clean verify
+
+FROM eclipse-temurin:21-jre-alpine
+WORKDIR /app
+RUN addgroup -S navigation && adduser -S navigation -G navigation
+COPY --from=build /app/target/navigation-backend.jar app.jar
+RUN mkdir -p /app/data/documents && chown -R navigation:navigation /app/data
+USER navigation
+EXPOSE 8085
+HEALTHCHECK --interval=15s --timeout=3s --retries=5 \
+  CMD wget -qO- http://localhost:8085/actuator/health/liveness || exit 1
+ENTRYPOINT ["java", "-jar", "app.jar"]

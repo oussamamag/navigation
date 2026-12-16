@@ -1,0 +1,29 @@
+# Real hostname + TLS (cert-manager). Replace the host and the cert-manager issuer annotation
+# with your actual values before applying.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: navigation
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "20m"
+    cert-manager.io/cluster-issuer: REPLACE_ME_ISSUER
+spec:
+  tls:
+    - hosts: ["REPLACE_ME_DOMAIN"]
+      secretName: navigation-tls
+  rules:
+    - host: REPLACE_ME_DOMAIN
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service: { name: backend, port: { number: 8085 } }
+          - path: /ws
+            pathType: Prefix
+            backend:
+              service: { name: backend, port: { number: 8085 } }
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: frontend, port: { number: 80 } }
