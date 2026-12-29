@@ -1,0 +1,27 @@
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  generateName: navigation-build-
+  namespace: tekton-pipelines
+spec:
+  pipelineRef: { name: navigation-build-and-push }
+  timeouts:
+    pipeline: 2h0m0s
+  taskRunTemplate:
+    serviceAccountName: tekton-build-bot
+  params:
+    - name: git-url
+      value: https://github.com/oussamamag/navigation.git
+    - name: git-revision
+      value: __SHA__
+    - name: backend-image
+      value: ghcr.io/oussamamag/navigation-backend:__SHA__
+    - name: frontend-image
+      value: ghcr.io/oussamamag/navigation-frontend:__SHA__
+    - name: image-tag
+      value: __SHA__
+  workspaces:
+    - name: source
+      persistentVolumeClaim: { claimName: navigation-source }
+    - name: gitops
+      emptyDir: {}

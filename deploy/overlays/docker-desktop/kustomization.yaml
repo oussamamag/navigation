@@ -25,3 +25,11 @@ patches:
       - op: add
         path: /data/NAVIGATION_SEED_ENABLED
         value: "true"
+
+images:
+  - name: navigation-backend
+    newName: ghcr.io/oussamamag/navigation-backend
+    newTag: "latest"
+  - name: navigation-frontend
+    newName: ghcr.io/oussamamag/navigation-frontend
+    newTag: "latest"
