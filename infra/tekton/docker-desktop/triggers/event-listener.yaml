@@ -1,0 +1,31 @@
+apiVersion: triggers.tekton.dev/v1beta1
+kind: EventListener
+metadata:
+  name: navigation-github-listener
+  namespace: tekton-pipelines
+spec:
+  serviceAccountName: tekton-triggers-bot
+  resources:
+    kubernetesResource:
+      serviceType: LoadBalancer
+  triggers:
+    - name: github-push-trigger
+      interceptors:
+        - ref:
+            name: "github"
+          params:
+            - name: "secretRef"
+              value:
+                secretName: github-webhook-secret
+                secretKey: secretToken
+            - name: "eventTypes"
+              value: ["push"]
+        - ref:
+            name: "cel"
+          params:
+            - name: "filter"
+              value: "body.ref == 'refs/heads/main' && body.head_commit.committer.name != 'tekton-build-bot'"
+      bindings:
+        - ref: navigation-github-push-binding
+      template:
+        ref: navigation-github-push-template

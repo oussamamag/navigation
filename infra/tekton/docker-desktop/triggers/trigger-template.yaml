@@ -1,0 +1,38 @@
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerTemplate
+metadata:
+  name: navigation-github-push-template
+  namespace: tekton-pipelines
+spec:
+  params:
+    - name: git-url
+      default: https://github.com/oussamamag/navigation.git
+    - name: git-revision
+  resourcetemplates:
+    - apiVersion: tekton.dev/v1
+      kind: PipelineRun
+      metadata:
+        generateName: navigation-build-trigger-
+        namespace: tekton-pipelines
+      spec:
+        pipelineRef: { name: navigation-build-and-push }
+        timeouts:
+          pipeline: 2h0m0s
+        taskRunTemplate:
+          serviceAccountName: tekton-build-bot
+        params:
+          - name: git-url
+            value: $(tt.params.git-url)
+          - name: git-revision
+            value: $(tt.params.git-revision)
+          - name: backend-image
+            value: ghcr.io/oussamamag/navigation-backend:$(tt.params.git-revision)
+          - name: frontend-image
+            value: ghcr.io/oussamamag/navigation-frontend:$(tt.params.git-revision)
+          - name: image-tag
+            value: $(tt.params.git-revision)
+        workspaces:
+          - name: source
+            persistentVolumeClaim: { claimName: navigation-source }
+          - name: gitops
+            emptyDir: {}
