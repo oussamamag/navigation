@@ -19,3 +19,7 @@ data:
       - id: CVE-2026-47892
         statement: "spring-webflux 6.2.19 : correctif publié seulement en Spring Framework 7.0.9 (Spring Boot 4)."
         expired_at: 2027-01-31
+
+      - id: CVE-2026-59313
+        statement: "spring-webmvc 6.2.19 : correctif publie seulement en Spring Framework 7.0.9 (Spring Boot 4), pas de correctif 6.x. Environnement local de demonstration."
+        expired_at: 2027-01-31
