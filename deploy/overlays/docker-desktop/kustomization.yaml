@@ -29,7 +29,7 @@ patches:
 images:
   - name: navigation-backend
     newName: ghcr.io/oussamamag/navigation-backend
-    newTag: "latest"
+    newTag: "d270899e4163b0b8eae31b52c220777a5cedbbd0"
   - name: navigation-frontend
     newName: ghcr.io/oussamamag/navigation-frontend
-    newTag: "latest"
+    newTag: "d270899e4163b0b8eae31b52c220777a5cedbbd0"
